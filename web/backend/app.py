@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from .recommendations import recommend
+from .evaluation import router as evaluation_router
 from . import comparison, data_quality
 from .engine import PROFILES, SCENARIOS, generate, classify, parse, explain
 
@@ -452,6 +453,7 @@ def archive_results(identifier:str):
         rows=c.execute('SELECT q.external_id AS sequence_id,q.logs,q.prediction,q.score,q.truth AS ground_truth,r.completed FROM results r JOIN sequences q ON q.id=r.sequence_id WHERE r.session_id=? ORDER BY r.id',(identifier,))
         return [dict(r,logs=json.loads(r['logs'])) for r in rows]
 
+app.include_router(evaluation_router)
 comparison.install(app,db,bump)
 data_quality.install(app,db)
 
