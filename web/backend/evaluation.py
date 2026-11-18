@@ -1,5 +1,8 @@
 """Build evaluation summaries from uploaded prediction CSV text."""
 from dataclasses import asdict
+import os
+from typing import Literal
+from evaluation.training_history import load_history
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -73,3 +76,17 @@ def thresholds(body: ReportInput):
     except ValueError as error:
         raise HTTPException(422, str(error)) from None
     return {'name': body.name, **result}
+
+
+@router.get('/training-history')
+def training_history(dataset: Literal['BGL', 'HDFS', 'Liberty', 'Thunderbird'] = 'Liberty'):
+    root = Path(os.environ.get('EVALUATION_TRAINING_ROOT', Path(__file__).resolve().parents[2] / 'outputs/training'))
+    path = root / dataset / 'training.json'
+    if not path.is_file():
+        raise HTTPException(404, 'No saved training history exists for this dataset.')
+    try:
+        return load_history(path)
+    except (ValueError, KeyError, TypeError):
+        raise HTTPException(422, 'The saved training history is malformed.') from None
+    except OSError:
+        raise HTTPException(409, 'Training history could not be read.') from None
