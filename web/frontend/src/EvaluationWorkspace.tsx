@@ -1,3 +1,4 @@
+import SweepProgress from './SweepProgress';
 import TrainingComparison from './TrainingComparison';
 import GroupAnalysis from './GroupAnalysis';
 import TrainingHistory from './TrainingHistory';
@@ -126,6 +127,7 @@ export default function EvaluationWorkspace() {
     <RunComparison />
     <TrainingHistory />
     <TrainingComparison />
+    <SweepProgress />
     <section className="panel">
       <div className="panel-heading"><div><h2>Evaluate saved predictions</h2>
         <p>Upload exported predictions to calculate metrics. This view does not load or run models.</p></div></div>
