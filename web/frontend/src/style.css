@@ -48,3 +48,15 @@
   .quality-section { padding: 14px; }
   .quality-details { grid-template-columns: 1fr; gap: 16px; }
 }
+
+.evaluation-workspace { display: grid; gap: 24px; }
+.evaluation-workspace fieldset { border: 1px solid #dce5df; border-radius: 8px; padding: 16px; }
+.evaluation-workspace legend { padding: 0 8px; font-weight: 600; }
+.evaluation-workspace input[type=file] { padding: 16px; background: #f6f9f7; }
+.evaluation-results .metrics-grid { margin: 20px; }
+.evaluation-results > p { margin: 20px; }
+.evaluation-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 20px; }
+.evaluation-columns caption { text-align: left; padding: 12px; font-weight: 600; }
+@media (max-width: 800px) {
+  .evaluation-columns { grid-template-columns: 1fr; }
+}
