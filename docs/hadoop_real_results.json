@@ -1,0 +1,74 @@
+{
+ "10": {
+  "windows": 18066,
+  "anomalous_rate": 0.865603896822761,
+  "keyword": {
+   "macro_f1": 0.2938978329115031,
+   "balanced_acc": 0.5551057829605702,
+   "false_alarm_rate_on_normal_apps": 0.09019769357495881,
+   "faulty_apps_detected": 1.0,
+   "median_msgs_to_first_alarm": 70.0
+  },
+  "all": {
+   "macro_f1": 0.5034915638295905,
+   "balanced_acc": 0.5601169941929567,
+   "false_alarm_rate_on_normal_apps": 0.5362438220757826,
+   "faulty_apps_detected": 1.0,
+   "median_msgs_to_first_alarm": 40.0
+  },
+  "no_identity": {
+   "macro_f1": 0.5654706785810876,
+   "balanced_acc": 0.6176973180060483,
+   "false_alarm_rate_on_normal_apps": 0.5111202635914333,
+   "faulty_apps_detected": 1.0,
+   "median_msgs_to_first_alarm": 20.0
+  },
+  "all_anomalous": {
+   "macro_f1": 0.46398053643484455,
+   "balanced_acc": 0.5,
+   "false_alarm_rate_on_normal_apps": 1.0,
+   "faulty_apps_detected": 1.0,
+   "median_msgs_to_first_alarm": 10.0
+  },
+  "random_split": {
+   "macro_f1": 0.7146614794857507,
+   "balanced_acc": 0.7801541145627965
+  }
+ },
+ "50": {
+  "windows": 3586,
+  "anomalous_rate": 0.8661461238148355,
+  "keyword": {
+   "macro_f1": 0.3898501841332199,
+   "balanced_acc": 0.5557979180081563,
+   "false_alarm_rate_on_normal_apps": 0.25833333333333336,
+   "faulty_apps_detected": 1.0,
+   "median_msgs_to_first_alarm": 100.0
+  },
+  "all": {
+   "macro_f1": 0.5462746716144737,
+   "balanced_acc": 0.6029693872075552,
+   "false_alarm_rate_on_normal_apps": 0.5104166666666666,
+   "faulty_apps_detected": 1.0,
+   "median_msgs_to_first_alarm": 150.0
+  },
+  "no_identity": {
+   "macro_f1": 0.6072624743677375,
+   "balanced_acc": 0.649804813264649,
+   "false_alarm_rate_on_normal_apps": 0.50625,
+   "faulty_apps_detected": 1.0,
+   "median_msgs_to_first_alarm": 100.0
+  },
+  "all_anomalous": {
+   "macro_f1": 0.4641362821279139,
+   "balanced_acc": 0.5,
+   "false_alarm_rate_on_normal_apps": 1.0,
+   "faulty_apps_detected": 1.0,
+   "median_msgs_to_first_alarm": 50.0
+  },
+  "random_split": {
+   "macro_f1": 0.6830353390498743,
+   "balanced_acc": 0.7320411372578463
+  }
+ }
+}
