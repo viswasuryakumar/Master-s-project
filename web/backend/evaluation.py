@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from evaluation.metrics import summarize
+from evaluation.thresholds import threshold_report
 from evaluation.predictions import PredictionColumns, PredictionFormatError, read_predictions
 
 router = APIRouter(prefix='/api/evaluation', tags=['evaluation'])
@@ -59,3 +60,16 @@ def report(body: ReportInput):
         'columns': asdict(columns),
         **summary,
     }
+
+
+@router.post('/thresholds')
+def thresholds(body: ReportInput):
+    columns = PredictionColumns(**body.columns.model_dump())
+    try:
+        with TemporaryDirectory(prefix='evaluation-thresholds-') as temporary:
+            path = Path(temporary) / 'predictions.csv'
+            path.write_text(body.csv_text, encoding='utf-8')
+            result = threshold_report(read_predictions(path, columns))
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+    return {'name': body.name, **result}
