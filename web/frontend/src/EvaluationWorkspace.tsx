@@ -1,3 +1,4 @@
+import RunComparison from './RunComparison';
 import EvaluationJobs from './EvaluationJobs';
 import ModelReadiness from './ModelReadiness';
 import React, { useEffect, useRef, useState } from 'react';
@@ -118,6 +119,7 @@ export default function EvaluationWorkspace() {
   return <div className="evaluation-workspace">
     <ModelReadiness />
     <EvaluationJobs />
+    <RunComparison />
     <section className="panel">
       <div className="panel-heading"><div><h2>Evaluate saved predictions</h2>
         <p>Upload exported predictions to calculate metrics. This view does not load or run models.</p></div></div>
