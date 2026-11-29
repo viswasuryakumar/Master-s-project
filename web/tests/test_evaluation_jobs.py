@@ -207,3 +207,54 @@ def test_runner_connects_loader_progress_and_output_metadata(tmp_path, monkeypat
     assert result['samples'] == 3
     assert progress == [(0, 3), (2, 3), (3, 3)]
     assert json.loads((tmp_path / 'result/run.json').read_text()) == settings
+
+
+
+def test_cancelled_job_never_loads_a_model(setup):
+    client, executor, calls, db = setup
+    job = client.post('/api/evaluation/jobs', json={}).json()
+    cancelled = client.post('/api/evaluation/jobs/' + job['id'] + '/cancel')
+    assert cancelled.status_code == 200
+    assert cancelled.json()['status'] == 'cancelled'
+    assert cancelled.json()['finished'] is not None
+    executor.finish()
+    assert calls == []
+    assert client.get('/api/evaluation/jobs/' + job['id']).json()['status'] == 'cancelled'
+
+
+def test_cancellation_frees_a_queue_slot(setup):
+    client, executor, calls, db = setup
+    jobs = [client.post('/api/evaluation/jobs', json={}).json() for _ in range(3)]
+    assert client.post('/api/evaluation/jobs', json={}).status_code == 429
+    client.post('/api/evaluation/jobs/' + jobs[0]['id'] + '/cancel')
+    assert client.post('/api/evaluation/jobs', json={}).status_code == 200
+
+
+def test_running_or_completed_job_cannot_be_cancelled(setup):
+    client, executor, calls, db = setup
+    job = client.post('/api/evaluation/jobs', json={}).json()
+    with db() as connection:
+        connection.execute("UPDATE evaluation_jobs SET status='running' WHERE id=?", (job['id'],))
+    assert client.post('/api/evaluation/jobs/' + job['id'] + '/cancel').status_code == 409
+    with db() as connection:
+        connection.execute("UPDATE evaluation_jobs SET status='completed' WHERE id=?", (job['id'],))
+    assert client.post('/api/evaluation/jobs/' + job['id'] + '/cancel').status_code == 409
+
+
+def test_cancelled_job_can_be_retried_as_a_new_job(setup):
+    client, executor, calls, db = setup
+    job = client.post('/api/evaluation/jobs', json={}).json()
+    client.post('/api/evaluation/jobs/' + job['id'] + '/cancel')
+    retry = client.post('/api/evaluation/jobs/' + job['id'] + '/retry')
+    assert retry.status_code == 200
+    assert retry.json()['id'] != job['id']
+    assert retry.json()['status'] == 'queued'
+
+
+def test_cancel_unknown_or_already_cancelled_job(setup):
+    client, executor, calls, db = setup
+    assert client.post('/api/evaluation/jobs/missing/cancel').status_code == 404
+    job = client.post('/api/evaluation/jobs', json={}).json()
+    endpoint = '/api/evaluation/jobs/' + job['id'] + '/cancel'
+    assert client.post(endpoint).status_code == 200
+    assert client.post(endpoint).status_code == 409

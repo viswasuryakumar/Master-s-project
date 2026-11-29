@@ -132,7 +132,20 @@ def install(app, db, executor=None, evaluator=None):
     @app.post('/api/evaluation/jobs/{identifier}/retry')
     def retry(identifier: str):
         previous = get(identifier)
-        if previous['status'] not in ('failed', 'interrupted'):
-            raise HTTPException(409, 'Only failed or interrupted jobs can be retried.')
+        if previous['status'] not in ('failed', 'interrupted', 'cancelled'):
+            raise HTTPException(409, 'Only failed, interrupted, or cancelled jobs can be retried.')
         return create(JobInput(dataset=previous['dataset'], device=previous['device'],
                                batch_size=previous['batch_size'], limit=previous['sample_limit']))
+
+    @app.post('/api/evaluation/jobs/{identifier}/cancel')
+    def cancel(identifier: str):
+        get(identifier)
+        with db() as connection:
+            # The worker claims queued jobs atomically, so cancellation cannot stop a running model.
+            changed = connection.execute(
+                "UPDATE evaluation_jobs SET status='cancelled', finished=? WHERE id=? AND status='queued'",
+                (time.time(), identifier),
+            ).rowcount
+        if not changed:
+            raise HTTPException(409, 'Only queued evaluations can be cancelled.')
+        return get(identifier)
