@@ -1,3 +1,4 @@
+import ConfusionExplorer from './ConfusionExplorer';
 import React, { useEffect, useRef, useState } from 'react';
 
 type Job = {
@@ -153,5 +154,6 @@ export default function EvaluationJobs() {
         </tr>)}</tbody>
       </table></div>}
     {current && <JobDetails job={current} />}
+    {current?.status === 'completed' && <ConfusionExplorer key={current.id} jobId={current.id} />}
   </section>;
 }

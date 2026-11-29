@@ -6,6 +6,12 @@ const { test } = require('node:test');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 const ts = require('typescript');
+require.extensions['.tsx'] = (target, file) => {
+  const output = ts.transpileModule(readFileSync(file, 'utf8'), {
+    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
+  });
+  target._compile(output.outputText, file);
+};
 const filename = path.resolve(__dirname, '../src/EvaluationJobs.tsx');
 const compiled = ts.transpileModule(readFileSync(filename, 'utf8'), {
   compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
