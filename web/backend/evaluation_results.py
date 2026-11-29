@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import HTTPException, Query
+from fastapi.responses import FileResponse
 from evaluation.predictions import PredictionFormatError, read_predictions
 from . import evaluation_jobs
 from pydantic import BaseModel, Field
@@ -52,7 +53,11 @@ def prediction_artifact(db, identifier):
         directory.relative_to(evaluation_jobs.OUTPUT_ROOT.resolve())
     except ValueError:
         raise HTTPException(409, 'The stored artifacts are outside the configured evaluation output directory.') from None
-    path = directory / 'predictions.csv'
+    path = (directory / 'predictions.csv').resolve()
+    try:
+        path.relative_to(directory)
+    except ValueError:
+        raise HTTPException(409, 'The prediction artifact resolves outside its job directory.') from None
     if not path.is_file():
         raise HTTPException(404, 'The prediction artifact is missing.')
     return path, row['dataset']
@@ -98,3 +103,17 @@ def install(app, db):
         except OSError:
             raise HTTPException(409, 'A prediction artifact could not be read.') from None
         return {'left_job': body.left_job, 'right_job': body.right_job, 'dataset': left_dataset, **report}
+
+    @app.get('/api/evaluation/jobs/{identifier}/artifacts/{filename}')
+    def artifact(identifier: str, filename: Literal['predictions.csv', 'metrics.json', 'run.json']):
+        prediction_path, dataset = prediction_artifact(db, identifier)
+        directory = prediction_path.parent
+        path = (directory / filename).resolve()
+        try:
+            path.relative_to(directory)
+        except ValueError:
+            raise HTTPException(409, 'The artifact resolves outside its job directory.') from None
+        if not path.is_file():
+            raise HTTPException(404, 'The requested artifact is missing.')
+        return FileResponse(path, filename=f'{identifier}-{filename}',
+                            media_type='text/csv' if filename.endswith('.csv') else 'application/json')

@@ -119,3 +119,45 @@ def test_reading_results_does_not_change_the_artifact(setup):
     original = path.read_bytes()
     client.get('/api/evaluation/jobs/job-1/results?outcome=fn')
     assert path.read_bytes() == original
+
+
+
+def test_prediction_symlink_cannot_escape_the_job_directory(setup, tmp_path):
+    client, path, db = setup
+    outside = tmp_path / 'outside.csv'
+    outside.write_text(path.read_text())
+    path.unlink()
+    path.symlink_to(outside)
+    assert client.get('/api/evaluation/jobs/job-1/results').status_code == 409
+
+
+def test_download_returns_original_prediction_bytes(setup):
+    client, path, db = setup
+    response = client.get('/api/evaluation/jobs/job-1/artifacts/predictions.csv')
+    assert response.status_code == 200
+    assert response.content == path.read_bytes()
+    assert 'attachment' in response.headers['content-disposition']
+    assert 'job-1-predictions.csv' in response.headers['content-disposition']
+
+
+def test_download_allows_only_known_artifacts(setup):
+    client, path, db = setup
+    assert client.get('/api/evaluation/jobs/job-1/artifacts/private.json').status_code == 422
+    assert client.get('/api/evaluation/jobs/job-1/artifacts/metrics.json').status_code == 404
+    (path.parent / 'metrics.json').write_text('{"accuracy":0.5}')
+    assert client.get('/api/evaluation/jobs/job-1/artifacts/metrics.json').json() == {'accuracy': 0.5}
+
+
+def test_json_artifact_symlink_cannot_escape(setup, tmp_path):
+    client, path, db = setup
+    outside = tmp_path / 'private.json'
+    outside.write_text('{"private":true}')
+    (path.parent / 'run.json').symlink_to(outside)
+    assert client.get('/api/evaluation/jobs/job-1/artifacts/run.json').status_code == 409
+
+
+def test_unfinished_jobs_do_not_expose_downloads(setup):
+    client, path, db = setup
+    with db() as connection:
+        connection.execute("UPDATE evaluation_jobs SET status='running'")
+    assert client.get('/api/evaluation/jobs/job-1/artifacts/predictions.csv').status_code == 409
