@@ -5,6 +5,8 @@ from typing import Literal
 from fastapi import HTTPException, Query
 from evaluation.predictions import PredictionFormatError, read_predictions
 from . import evaluation_jobs
+from pydantic import BaseModel, Field
+from evaluation.paired import compare_predictions
 
 
 def prediction_page(path, outcome='all', search='', page=1, size=25):
@@ -38,6 +40,30 @@ def prediction_page(path, outcome='all', search='', page=1, size=25):
     }
 
 
+def prediction_artifact(db, identifier):
+    with db() as connection:
+        row = connection.execute('SELECT status, output_dir, dataset FROM evaluation_jobs WHERE id=?', (identifier,)).fetchone()
+    if row is None:
+        raise HTTPException(404, 'Evaluation job not found')
+    if row['status'] != 'completed':
+        raise HTTPException(409, 'Prediction results are available only after successful evaluation.')
+    directory = Path(row['output_dir']).resolve()
+    try:
+        directory.relative_to(evaluation_jobs.OUTPUT_ROOT.resolve())
+    except ValueError:
+        raise HTTPException(409, 'The stored artifacts are outside the configured evaluation output directory.') from None
+    path = directory / 'predictions.csv'
+    if not path.is_file():
+        raise HTTPException(404, 'The prediction artifact is missing.')
+    return path, row['dataset']
+
+
+class ComparisonInput(BaseModel):
+    left_job: str = Field(min_length=1, max_length=64)
+    right_job: str = Field(min_length=1, max_length=64)
+    example_limit: int = Field(default=25, ge=1, le=100)
+
+
 def install(app, db):
     @app.get('/api/evaluation/jobs/{identifier}/results')
     def results(
@@ -47,20 +73,7 @@ def install(app, db):
         page: int = Query(1, ge=1),
         size: int = Query(25, ge=1, le=100),
     ):
-        with db() as connection:
-            row = connection.execute('SELECT status, output_dir FROM evaluation_jobs WHERE id=?', (identifier,)).fetchone()
-        if row is None:
-            raise HTTPException(404, 'Evaluation job not found')
-        if row['status'] != 'completed':
-            raise HTTPException(409, 'Prediction results are available only after successful evaluation.')
-        directory = Path(row['output_dir']).resolve()
-        try:
-            directory.relative_to(evaluation_jobs.OUTPUT_ROOT.resolve())
-        except ValueError:
-            raise HTTPException(409, 'The stored artifacts are outside the configured evaluation output directory.') from None
-        path = directory / 'predictions.csv'
-        if not path.is_file():
-            raise HTTPException(404, 'The prediction artifact is missing.')
+        path, dataset = prediction_artifact(db, identifier)
         # Keep memory bounded by retaining only the requested page while counting outcomes.
         try:
             report = prediction_page(path, outcome, search, page, size)
@@ -69,3 +82,19 @@ def install(app, db):
         except OSError:
             raise HTTPException(409, 'The prediction artifact could not be read.') from None
         return {'job_id': identifier, **report}
+
+    @app.post('/api/evaluation/compare')
+    def compare(body: ComparisonInput):
+        if body.left_job == body.right_job:
+            raise HTTPException(422, 'Choose two different evaluation jobs.')
+        left_path, left_dataset = prediction_artifact(db, body.left_job)
+        right_path, right_dataset = prediction_artifact(db, body.right_job)
+        if left_dataset != right_dataset:
+            raise HTTPException(422, 'Choose jobs using the same dataset profile.')
+        try:
+            report = compare_predictions(read_predictions(left_path), read_predictions(right_path), body.example_limit)
+        except (ValueError, UnicodeError):
+            raise HTTPException(422, 'Prediction files contain invalid or duplicate records.') from None
+        except OSError:
+            raise HTTPException(409, 'A prediction artifact could not be read.') from None
+        return {'left_job': body.left_job, 'right_job': body.right_job, 'dataset': left_dataset, **report}
