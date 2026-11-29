@@ -55,3 +55,15 @@ test('the initial panel does not start a model',()=>{
  assert.match(html,/Sequence limit/);
  assert.match(html,/Loading evaluation jobs/);
 });
+
+
+test('completed jobs expose the three allowed downloads',()=>{
+ const html=render({...job,status:'completed',metrics:{samples:1,accuracy:1}});
+ for(const filename of ['predictions.csv','metrics.json','run.json'])assert.ok(html.includes('/artifacts/'+filename));
+});
+test('cancelled jobs explain that model execution did not start',()=>{
+ const html=render({...job,status:'cancelled'});
+ assert.match(html,/Cancelled before checkpoint execution started/);
+ assert.doesNotMatch(html,/Evaluation progress/);
+ assert.doesNotMatch(html,/Download predictions/);
+});

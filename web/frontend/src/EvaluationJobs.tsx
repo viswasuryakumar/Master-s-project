@@ -52,6 +52,11 @@ export function JobDetails({ job }: { job: Job }) {
         <strong>{name === 'samples' ? value : `${(value * 100).toFixed(1)}%`}</strong>
       </div>)}
     </div>}
+    {job.status === 'cancelled' && <p role="status">Cancelled before checkpoint execution started.</p>}
+    {job.status === 'completed' && <div className="row" aria-label="Evaluation artifact downloads">
+      {['predictions.csv', 'metrics.json', 'run.json'].map(filename => <a className="button compact" key={filename}
+        href={`/api/evaluation/jobs/${encodeURIComponent(job.id)}/artifacts/${filename}`}>Download {filename}</a>)}
+    </div>}
     <p className="small muted mono">Job: {job.id}</p>
   </div>;
 }
@@ -148,8 +153,10 @@ export default function EvaluationJobs() {
         <tbody>{jobs.map(job => <tr key={job.id}>
           <th>{job.dataset}</th><td>{job.status.replaceAll('_', ' ')}</td>
           <td>{job.processed} / {job.total ?? 'pending'}</td>
-          <td><button className="text-button" onClick={() => setSelected(job.id)} aria-pressed={current?.id === job.id}>Details</button>
-            {['failed', 'interrupted'].includes(job.status) && <button className="button compact" disabled={busy}
+          <td>{job.status === 'queued' && <button className="button compact" disabled={busy}
+            aria-label={`Cancel queued evaluation ${job.id}`} onClick={() => void submit(`/${encodeURIComponent(job.id)}/cancel`, {})}>Cancel queued job</button>}
+            <button className="text-button" onClick={() => setSelected(job.id)} aria-pressed={current?.id === job.id}>Details</button>
+            {['failed', 'interrupted', 'cancelled'].includes(job.status) && <button className="button compact" disabled={busy}
               onClick={() => void submit(`/${encodeURIComponent(job.id)}/retry`, {})}>Retry</button>}</td>
         </tr>)}</tbody>
       </table></div>}
