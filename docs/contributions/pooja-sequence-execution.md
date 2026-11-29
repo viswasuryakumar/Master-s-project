@@ -1,9 +1,3 @@
-# Pooja Sindham: sequence preparation and execution improvements
-
-This change extends the existing LogLLM windowing and batching foundation within
-Pooja's documented responsibility for sequence generation, batch preparation,
-and pipeline execution.
-
 ## Changes in this contribution
 
 - `prepareData/helper.py`: validate positive integer window and step sizes and
@@ -28,6 +22,5 @@ The unchanged main revision runs 52 tests with the same seven errors: three in
 are outside this contribution.
 
 This change improves input handling and makes the existing execution guarantees
-testable. It does not claim original authorship of LogLLM, BERT, LLaMA, or the
-existing windowing and collator implementation. Prepared inputs must already be
+testable. Prepared inputs must already be
 in the desired event order; the pipeline does not sort timestamps.
