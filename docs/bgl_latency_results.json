@@ -1,0 +1,137 @@
+{
+ "42": {
+  "keyword": {
+   "episodes": 184,
+   "detected": 0.4891304347826087,
+   "median_latency_msgs": 2.0,
+   "p90_latency_msgs": 17.900000000000077,
+   "false_alarms_per_1k_quiet_windows": 235.51110026835815
+  },
+  "streaming_all": {
+   "episodes": 184,
+   "detected": 0.5054347826086957,
+   "median_latency_msgs": 3.0,
+   "p90_latency_msgs": 24.39999999999999,
+   "false_alarms_per_1k_quiet_windows": 33.061722371310076
+  },
+  "streaming_no_identity": {
+   "episodes": 184,
+   "detected": 0.5054347826086957,
+   "median_latency_msgs": 3.0,
+   "p90_latency_msgs": 21.39999999999999,
+   "false_alarms_per_1k_quiet_windows": 49.06562576238107
+  },
+  "_n_long_episodes": 85,
+  "long_keyword": {
+   "episodes": 85,
+   "detected": 0.9176470588235294,
+   "median_latency_msgs": 3.0,
+   "p90_latency_msgs": 26.89999999999999,
+   "false_alarms_per_1k_quiet_windows": 246.21718894269725
+  },
+  "long_streaming_all": {
+   "episodes": 85,
+   "detected": 0.9764705882352941,
+   "median_latency_msgs": 4.0,
+   "p90_latency_msgs": 34.599999999999966,
+   "false_alarms_per_1k_quiet_windows": 35.548060072735495
+  },
+  "long_streaming_no_identity": {
+   "episodes": 85,
+   "detected": 0.9647058823529412,
+   "median_latency_msgs": 4.0,
+   "p90_latency_msgs": 24.700000000000017,
+   "false_alarms_per_1k_quiet_windows": 51.20691929374965
+  }
+ },
+ "1": {
+  "keyword": {
+   "episodes": 184,
+   "detected": 0.4945652173913043,
+   "median_latency_msgs": 2.0,
+   "p90_latency_msgs": 17.0,
+   "false_alarms_per_1k_quiet_windows": 235.96974871919983
+  },
+  "streaming_all": {
+   "episodes": 184,
+   "detected": 0.4891304347826087,
+   "median_latency_msgs": 5.5,
+   "p90_latency_msgs": 83.5000000000009,
+   "false_alarms_per_1k_quiet_windows": 43.16174676750427
+  },
+  "streaming_no_identity": {
+   "episodes": 184,
+   "detected": 0.5054347826086957,
+   "median_latency_msgs": 4.0,
+   "p90_latency_msgs": 13.599999999999994,
+   "false_alarms_per_1k_quiet_windows": 45.58184923151988
+  },
+  "_n_long_episodes": 85,
+  "long_keyword": {
+   "episodes": 85,
+   "detected": 0.9176470588235294,
+   "median_latency_msgs": 3.0,
+   "p90_latency_msgs": 26.599999999999994,
+   "false_alarms_per_1k_quiet_windows": 246.90497277129774
+  },
+  "long_streaming_all": {
+   "episodes": 85,
+   "detected": 0.9647058823529412,
+   "median_latency_msgs": 6.0,
+   "p90_latency_msgs": 167.5000000000006,
+   "false_alarms_per_1k_quiet_windows": 45.52563643558386
+  },
+  "long_streaming_no_identity": {
+   "episodes": 85,
+   "detected": 0.9764705882352941,
+   "median_latency_msgs": 4.0,
+   "p90_latency_msgs": 16.39999999999999,
+   "false_alarms_per_1k_quiet_windows": 48.37098871280785
+  }
+ },
+ "2": {
+  "keyword": {
+   "episodes": 184,
+   "detected": 0.4945652173913043,
+   "median_latency_msgs": 2.0,
+   "p90_latency_msgs": 17.0,
+   "false_alarms_per_1k_quiet_windows": 235.96974871919983
+  },
+  "streaming_all": {
+   "episodes": 184,
+   "detected": 0.5,
+   "median_latency_msgs": 4.0,
+   "p90_latency_msgs": 22.0,
+   "false_alarms_per_1k_quiet_windows": 23.47889729202244
+  },
+  "streaming_no_identity": {
+   "episodes": 184,
+   "detected": 0.483695652173913,
+   "median_latency_msgs": 5.0,
+   "p90_latency_msgs": 61.60000000000004,
+   "false_alarms_per_1k_quiet_windows": 44.928031227128564
+  },
+  "_n_long_episodes": 85,
+  "long_keyword": {
+   "episodes": 85,
+   "detected": 0.9176470588235294,
+   "median_latency_msgs": 3.0,
+   "p90_latency_msgs": 26.599999999999994,
+   "false_alarms_per_1k_quiet_windows": 246.90497277129774
+  },
+  "long_streaming_all": {
+   "episodes": 85,
+   "detected": 0.9647058823529412,
+   "median_latency_msgs": 4.0,
+   "p90_latency_msgs": 24.700000000000017,
+   "false_alarms_per_1k_quiet_windows": 26.4467014641316
+  },
+  "long_streaming_no_identity": {
+   "episodes": 85,
+   "detected": 0.9529411764705882,
+   "median_latency_msgs": 5.0,
+   "p90_latency_msgs": 72.0,
+   "false_alarms_per_1k_quiet_windows": 47.28749364035501
+  }
+ }
+}
