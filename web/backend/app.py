@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from .recommendations import recommend
 from .evaluation import router as evaluation_router
 from .model_status import router as model_status_router
-from . import comparison, data_quality
+from . import comparison, data_quality, evaluation_jobs
 from .engine import PROFILES, SCENARIOS, generate, classify, parse, explain
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -99,6 +99,7 @@ def initialize():
         CREATE TABLE IF NOT EXISTS v2_messages(id INTEGER PRIMARY KEY AUTOINCREMENT,result_id INTEGER REFERENCES v2_results(id),role TEXT,content TEXT,origin TEXT,created REAL);
         ''')
         comparison.initialize(c)
+        evaluation_jobs.initialize(c)
         if not c.execute("SELECT 1 FROM v2_meta WHERE key='seeded'").fetchone():
             for profile in PROFILES:
                 collection=uid();c.execute('INSERT INTO v2_collections VALUES(?,?,?,?,?,?,?,?)',(collection,profile+' reference collection',profile,'reference',now(),12000,0,'generated_scenario'))
@@ -456,6 +457,7 @@ def archive_results(identifier:str):
 
 app.include_router(evaluation_router)
 app.include_router(model_status_router)
+evaluation_jobs.install(app,db)
 comparison.install(app,db,bump)
 data_quality.install(app,db)
 
