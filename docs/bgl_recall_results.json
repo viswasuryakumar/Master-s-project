@@ -1,0 +1,142 @@
+{
+ "20": {
+  "42": {
+   "test_windows": 70702,
+   "test_alert_rate": 0.08015331956663178,
+   "rf_t05": {
+    "f1": 0.39024967459472254,
+    "precision": 0.5923132183908046,
+    "recall": 0.2909828833598024,
+    "threshold": 0.5,
+    "recall_at_5pct_false_alarms": 0.6403740956414329
+   },
+   "rf_tuned": {
+    "f1": 0.6001351351351352,
+    "precision": 0.4862586225774663,
+    "recall": 0.7836597847185459,
+    "threshold": 0.1767667979428061,
+    "recall_at_5pct_false_alarms": 0.6403740956414329
+   },
+   "rf_bal_tuned": {
+    "f1": 0.6965425700018962,
+    "precision": 0.5426432932834351,
+    "recall": 0.9722957473089818,
+    "threshold": 0.369610026056621,
+    "recall_at_5pct_false_alarms": 0.6349038291865184
+   },
+   "hgb_tuned": {
+    "f1": 0.6084443730935944,
+    "precision": 0.5580915918126933,
+    "recall": 0.6687841891653432,
+    "threshold": 0.012873667940402574,
+    "recall_at_5pct_false_alarms": 0.6920769366507853
+   },
+   "rf_ctx_tuned": {
+    "f1": 0.5340456735805573,
+    "precision": 0.3797392923649907,
+    "recall": 0.899594141521087,
+    "threshold": 0.11322089271092936,
+    "recall_at_5pct_false_alarms": 0.5374977942473972
+   },
+   "hgb_ctx_tuned": {
+    "f1": 0.5380807311500381,
+    "precision": 0.3684244834104687,
+    "recall": 0.9973530968766543,
+    "threshold": 9.363883290216925e-05,
+    "recall_at_5pct_false_alarms": 0.4000352920416446
+   }
+  },
+  "1": {
+   "test_windows": 70702,
+   "test_alert_rate": 0.08025232666685525,
+   "rf_t05": {
+    "f1": 0.21480406386066764,
+    "precision": 0.6085526315789473,
+    "recall": 0.13041945717307016,
+    "threshold": 0.5,
+    "recall_at_5pct_false_alarms": 0.6295382446246035
+   },
+   "rf_tuned": {
+    "f1": 0.6159485441593471,
+    "precision": 0.5068867387592487,
+    "recall": 0.7848078956644342,
+    "threshold": 0.17021517720597917,
+    "recall_at_5pct_false_alarms": 0.6295382446246035
+   },
+   "rf_bal_tuned": {
+    "f1": 0.6887479131886477,
+    "precision": 0.5544565100526825,
+    "recall": 0.9088826224885442,
+    "threshold": 0.3870787081397287,
+    "recall_at_5pct_false_alarms": 0.638174127599577
+   },
+   "hgb_tuned": {
+    "f1": 0.6846874286149395,
+    "precision": 0.6027617643115699,
+    "recall": 0.7923863235812478,
+    "threshold": 0.01439518370271795,
+    "recall_at_5pct_false_alarms": 0.8598872047937962
+   },
+   "rf_ctx_tuned": {
+    "f1": 0.6152083996181992,
+    "precision": 0.4814261527736281,
+    "recall": 0.851956291857596,
+    "threshold": 0.11320127594374096,
+    "recall_at_5pct_false_alarms": 0.46457525555163903
+   },
+   "hgb_ctx_tuned": {
+    "f1": 0.6638062686350084,
+    "precision": 0.5650612851306178,
+    "recall": 0.8043708142403948,
+    "threshold": 0.0017236615956737126,
+    "recall_at_5pct_false_alarms": 0.5627423334508284
+   }
+  },
+  "2": {
+   "test_windows": 70702,
+   "test_alert_rate": 0.08015331956663178,
+   "rf_t05": {
+    "f1": 0.1205452455247167,
+    "precision": 0.8696682464454977,
+    "recall": 0.06476089641785777,
+    "threshold": 0.5,
+    "recall_at_5pct_false_alarms": 0.6693135697900123
+   },
+   "rf_tuned": {
+    "f1": 0.6464931401461725,
+    "precision": 0.5077031517470547,
+    "recall": 0.8897123698605964,
+    "threshold": 0.15416937131484404,
+    "recall_at_5pct_false_alarms": 0.6693135697900123
+   },
+   "rf_bal_tuned": {
+    "f1": 0.6637889688249401,
+    "precision": 0.5425627240143369,
+    "recall": 0.8547732486324334,
+    "threshold": 0.4263593788152201,
+    "recall_at_5pct_false_alarms": 0.6393153343920945
+   },
+   "hgb_tuned": {
+    "f1": 0.6429708222811671,
+    "precision": 0.5634962805526036,
+    "recall": 0.7485442032821599,
+    "threshold": 0.01078542841661015,
+    "recall_at_5pct_false_alarms": 0.7354861478736545
+   },
+   "rf_ctx_tuned": {
+    "f1": 0.5974427427286778,
+    "precision": 0.49632310026847204,
+    "recall": 0.7503088053643904,
+    "threshold": 0.14688676628705605,
+    "recall_at_5pct_false_alarms": 0.49055937886006706
+   },
+   "hgb_ctx_tuned": {
+    "f1": 0.6454708199069101,
+    "precision": 0.5431429260062666,
+    "recall": 0.795306158461267,
+    "threshold": 0.001896720789253791,
+    "recall_at_5pct_false_alarms": 0.362802188106582
+   }
+  }
+ }
+}
