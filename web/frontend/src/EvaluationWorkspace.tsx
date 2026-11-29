@@ -1,3 +1,4 @@
+import ThresholdAnalysis from './ThresholdAnalysis';
 import RunComparison from './RunComparison';
 import EvaluationJobs from './EvaluationJobs';
 import ModelReadiness from './ModelReadiness';
@@ -148,5 +149,6 @@ export default function EvaluationWorkspace() {
       </form>
     </section>
     {report && <EvaluationResults report={report} />}
+    <ThresholdAnalysis csvText={text} columns={mapping} name={name} />
   </div>;
 }
