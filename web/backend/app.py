@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from .recommendations import recommend
 from .evaluation import router as evaluation_router
 from .model_status import router as model_status_router
-from . import comparison, data_quality, evaluation_jobs
+from . import comparison, data_quality, evaluation_jobs, evaluation_results
 from .engine import PROFILES, SCENARIOS, generate, classify, parse, explain
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -458,6 +458,7 @@ def archive_results(identifier:str):
 app.include_router(evaluation_router)
 app.include_router(model_status_router)
 evaluation_jobs.install(app,db)
+evaluation_results.install(app,db)
 comparison.install(app,db,bump)
 data_quality.install(app,db)
 
