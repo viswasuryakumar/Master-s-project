@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from .recommendations import recommend
 from .evaluation import router as evaluation_router
+from .model_status import router as model_status_router
 from . import comparison, data_quality
 from .engine import PROFILES, SCENARIOS, generate, classify, parse, explain
 
@@ -454,6 +455,7 @@ def archive_results(identifier:str):
         return [dict(r,logs=json.loads(r['logs'])) for r in rows]
 
 app.include_router(evaluation_router)
+app.include_router(model_status_router)
 comparison.install(app,db,bump)
 data_quality.install(app,db)
 
