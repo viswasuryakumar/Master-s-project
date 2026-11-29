@@ -1,0 +1,40 @@
+{
+ "messages": 300000,
+ "window": 20,
+ "threshold": 0.5,
+ "windows": 14999,
+ "flagged": 1700,
+ "stage2_fraction": 0.11334088939262618,
+ "precision": 0.6623529411764706,
+ "recall": 0.46683250414593697,
+ "stage1_ms_per_window": 27.174409626115924,
+ "example_stage2_outputs": [
+  {
+   "top_templates": [
+    "NFS Mount failed on <*> slept <*> seconds, retrying <*>",
+    "instruction <*> <*>"
+   ],
+   "keyword_hits": [
+    "fail"
+   ]
+  },
+  {
+   "top_templates": [
+    "<*> ddr errors(s) detected and corrected on rank <*> symbol <*> bit <*>",
+    "<*> <*> <*> error(s) (dcr <*> detected and corrected"
+   ],
+   "keyword_hits": [
+    "error"
+   ]
+  },
+  {
+   "top_templates": [
+    "total of <*> ddr error(s) detected and corrected",
+    "CE sym <*> at <*> mask <*>"
+   ],
+   "keyword_hits": [
+    "error"
+   ]
+  }
+ ]
+}

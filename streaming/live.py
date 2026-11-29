@@ -81,7 +81,7 @@ def main():
             buf.append((cid, lv, node, ts, 0 if p[0] == "-" else 1, p[9].strip()))
             if len(buf) < W or (i - split) % W:          # one decision per W messages
                 continue
-            w = {k: np.array([[b[j] for b in buf]]) for k, j in
+            w = {k: np.array([b[j] for b in buf]) for k, j in
                  (("tid", 0), ("lvl", 1), ("node", 2), ("ts", 3), ("y", 4))}
             w["kw"] = d["kw"]
             w["ntpl"], w["nlev"] = d["ntpl"], d["nlev"]
