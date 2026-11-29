@@ -8,3 +8,6 @@ _bgl_input.tmp
 .DS_Store
 .env
 .env.*
+data/BGL_full/
+data/BGL_loghub.zip
+.tools/
