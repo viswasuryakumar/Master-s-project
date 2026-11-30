@@ -30,6 +30,14 @@ GROUPS = ["identity", "severity", "templates", "numeric"]
 
 
 def read_labels():
+    """Read the Hadoop label file.
+
+    Parses abnormal_label.txt: every line starting with '+ application_' belongs to the most recent
+    heading (Normal, Machine down, Network disconnection or Disk full).
+
+    Returns:
+        Dict mapping application id to its label heading.
+    """
     lab, cur = {}, None
     for line in open(os.path.join(BASE, "abnormal_label.txt"), encoding="latin-1"):
         line = line.strip().replace("\r", "")
@@ -43,6 +51,17 @@ def read_labels():
 
 
 def load():
+    """Load all labelled Hadoop applications into message arrays.
+
+    For each application folder, reads every container log, keeps the lines that match the log
+    format (timestamp, level, logger, message), merges the containers' lines in time order, mines
+    message types online, and labels every message 0 (normal application) or 1 (faulty application).
+
+    Returns:
+        (arrays, application_ids, labels, spans): the message arrays as a dict, the sorted
+        application ids, the label of each application, and for each application index its
+        (start, end) positions in the arrays.
+    """
     import datetime as dt
     labels = read_labels()
     drain, nodes, levels = DrainLite(), {}, {}
@@ -77,6 +96,15 @@ def load():
 
 
 def windows(spans, W):
+    """List non-overlapping windows that stay inside one application.
+
+    Args:
+        spans: dict mapping application index to its (start, end) message positions.
+        W: window size in messages.
+
+    Returns:
+        Array of (window start position, application index) pairs.
+    """
     out = []
     for ai, (s, e) in spans.items():
         for st in range(s, e - W + 1, W):
@@ -85,12 +113,26 @@ def windows(spans, W):
 
 
 def main():
+    """Evaluate the keyword rule and the feature-set model on Hadoop with leave-one-cluster-run-out.
+
+    Steps:
+        1. Load all applications and group them by the cluster run they belong to.
+        2. For each window size, build feature rows from non-overlapping windows inside each
+           application.
+        3. For each cluster run, train on the other runs and test on the held-out one, for the
+           keyword rule, the model, and the model without node identity.
+        4. Report macro-F1, balanced accuracy, false alarms on normal applications and the number
+           of messages to the first alarm in faulty applications, plus a random-split leakage check.
+        5. Write docs/hadoop_real_results.json.
+    """
+    # Load all applications and group them by the cluster run they belong to.
     d, apps, labels, spans = load()
     group = np.array([int(a.split("_")[1]) for a in apps])
     ug = sorted(set(group))
     print("messages", len(d["tid"]), "templates", d["ntpl"] - 1, "apps", len(apps),
           "normal apps", sum(1 for a in apps if labels[a] == "Normal"))
     res = {}
+    # For each window size, build feature rows from non-overlapping windows inside each application.
     for W in WINDOWS:
         ws = windows(spans, W)
         starts, wapp = ws[:, 0], ws[:, 1]
@@ -101,6 +143,7 @@ def main():
         wg = group[wapp]
         preds = {k: np.zeros(len(y), int) for k in ("keyword", "all", "no_identity", "all_anomalous")}
         preds["all_anomalous"][:] = 1
+        # Leave one cluster run out: train on the other runs, test on the held-out one.
         for g in ug:
             te = wg == g
             tr = ~te
@@ -113,6 +156,7 @@ def main():
                 m.fit(stack(F, gr)[tr], y[tr])
                 preds[name][te] = m.predict(stack(F, gr)[te])
         r = {"windows": int(len(y)), "anomalous_rate": float(y.mean())}
+        # Window-level metrics plus per-application results (false alarms on normal runs, first alarm).
         for k, p in preds.items():
             normal_apps = np.isin(wapp, [i for i, a in enumerate(apps) if labels[a] == "Normal"])
             lat = []

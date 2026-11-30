@@ -41,15 +41,41 @@ METHODS = ["random", "last_line", "keyword", "rarest", "retrieval"]
 
 
 def norm(s):
+    """Normalise a log line so it can be compared with another.
+
+    Removes ANSI colour codes and carriage returns, collapses runs of whitespace and trims the ends.
+
+    Args:
+        s: raw line.
+
+    Returns:
+        The cleaned line.
+    """
     return re.sub(r"\s+", " ", ANSI.sub("", s)).strip()
 
 
 def kw(text):
+    """Score a line by the error words it contains.
+
+    Args:
+        text: line text.
+
+    Returns:
+        Sum of the weights of the KEYWORDS found in the lower-cased text (0 if none).
+    """
     low = text.lower()
     return sum(w for k, w in KEYWORDS.items() if k in low)
 
 
 def segments(chunk):
+    """Split a labelled chunk into runs of lines separated by '...' elisions.
+
+    Args:
+        chunk: the hand-labelled chunk text.
+
+    Returns:
+        List of segments; each segment is a list of normalised, non-empty chunk lines.
+    """
     seg, out = [], []
     for ln in chunk.splitlines():
         n = norm(ln)
@@ -65,6 +91,19 @@ def segments(chunk):
 
 
 def align(lines, segs):
+    """Locate the labelled chunk inside the log.
+
+    For each segment, finds the position in the log where the segment's lines appear in order (small
+    gaps allowed) with the most matches, and collects those log line indexes.
+
+    Args:
+        lines: normalised log lines.
+        segs: chunk segments from segments().
+
+    Returns:
+        (matched_line_indexes, matched_share): the set of aligned log lines and the share of chunk
+        lines that were matched.
+    """
     pos = {}
     for i, l in enumerate(lines):
         pos.setdefault(l, []).append(i)
@@ -86,6 +125,16 @@ def align(lines, segs):
 
 
 def load():
+    """Load the logs and their labelled chunks, align them, and keep the logs that align well.
+
+    Reads each repository's XML file of labelled chunks, loads the matching log (skipping logs
+    longer than MAX_LINES), aligns the chunk to the log lines, and keeps logs where at least
+    MIN_ALIGN of the chunk's lines were found. Each item stores the lines, the labelled line
+    indexes, the build id and the repository.
+
+    Returns:
+        List of items ordered by build id (roughly by time).
+    """
     items = []
     for xml in sorted(glob.glob(os.path.join(BASE, "build-failure-reason", "*", "*.xml"))):
         try:
@@ -112,7 +161,20 @@ def load():
 
 
 def main():
+    """Score responsible-line methods on real build logs and write docs/logchunks_results.json.
+
+    Steps:
+        1. Load and align the logs; split them by build time, or with the 'repo' argument by
+           holding out whole repositories.
+        2. Mine message types over all lines, and learn from the training logs how often each type
+           fell inside a labelled chunk (the retrieval prior).
+        3. For each test log, score every line with the random, last-line, keyword, rarest and
+           retrieval methods and rank them.
+        4. Report top-1, top-3 and top-10 hit rates, MRR and the median share of the log read
+           before the first labelled line, averaged over seeds (seeds only change tie-breaking).
+    """
     items = load()
+    # Split by build time, or (with the 'repo' argument) hold out whole repositories.
     by_repo = len(sys.argv) > 1 and sys.argv[1] == "repo"
     if by_repo:      # hold out whole repositories: every test repo is unseen
         repos = sorted({i["repo"] for i in items})
@@ -121,11 +183,13 @@ def main():
     else:
         split = int(len(items) * TRAIN_FRAC)
         train, test = items[:split], items[split:]
+    # Mine message types over all lines so lines can be compared across logs.
     drain = DrainLite()
     tids = lambda it: np.array([drain.add(l) if l else drain.add("<blank>") for l in it["lines"]])
     for it in items:
         it["tid"] = tids(it)
     V = len(drain.templates) + 1
+    # Retrieval prior from the training logs only: how often each message type fell inside a labelled chunk.
     cnt, alr = np.zeros(V), np.zeros(V)
     for it in train:
         np.add.at(cnt, it["tid"], 1)
@@ -136,6 +200,7 @@ def main():
     print(f"aligned logs: {len(items)} (train {len(train)}, test {len(test)}); median log length {int(np.median([len(i['lines']) for i in items]))} lines; "
           f"median labelled lines {int(np.median([len(i['gt']) for i in items]))}; mean alignment {np.mean([i['align_frac'] for i in items]):.2f}")
     res = {}
+    # Seeds only change random tie-breaking.
     for seed in SEEDS:
         rng = np.random.RandomState(seed)
         agg = {m: {"top1": [], "top3": [], "top10": [], "mrr": [], "read_share": []} for m in METHODS}
@@ -145,6 +210,7 @@ def main():
             is_gt = np.zeros(n, bool)
             is_gt[it["gt"]] = True
             noise = rng.rand(n) * 1e-6
+            # Line scores for each method (higher = more likely to explain the failure).
             S = {"random": rng.rand(n), "last_line": np.arange(n, dtype=float),
                  "keyword": np.array([kw(l) for l in it["lines"]], float) + noise,
                  "rarest": rare[it["tid"]] + noise, "retrieval": prior[it["tid"]] + noise}
@@ -158,6 +224,7 @@ def main():
                 a["mrr"].append(1.0 / (first + 1)); a["read_share"].append((first + 1) / len(order))
         res[str(seed)] = {m: {k: float(np.mean(v)) if k != "read_share" else float(np.median(v)) for k, v in agg[m].items()} for m in METHODS}
         res[str(seed)]["_n"] = {"train": len(train), "test": len(test)}
+    # Save the results and print the mean over seeds.
     json.dump(res, open(OUT.replace(".json", "_by_repo.json") if by_repo else OUT, "w"), indent=1)
     print(f"\nsplit = {'held-out repositories' if by_repo else 'by build id (time)'}; mean over seeds, test logs n={len(test)}")
     print(f"{'method':12s} top1   top3   top10  mrr    median share of log read before first hit")

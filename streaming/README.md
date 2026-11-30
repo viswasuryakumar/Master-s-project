@@ -32,16 +32,16 @@ Useful options for the live demo: `--messages 20000` (longer), `--delay 0.1` (sl
 | `bgl_real.py` | `parse()` turns BGL.log into arrays (message type, severity, machine, time, alert label). `featurize()` turns windows of messages into four feature groups. `run()` is the main experiment |
 | `demo_live.py` | The live terminal demo |
 | `show_results.py` | Prints saved results as tables |
-| `live.py` | Earlier replay of a two-stage pipeline (cheap detector, then a placeholder explainer) |
+| `live.py` | Earlier replay of a two-stage pipeline (cheap detector, then a rule-based explainer) |
 | `bgl_identity.py` | Re-tests the machine-identity shortcut with categorical encoding |
 | `bgl_latency.py` | Alarm delay and false alarms on alert episodes |
 | `bgl_recall.py` | Tunes the alarm cutoff; compares models and previous-window context |
 | `featuresets.py` | Compares five kinds of information (templates, severity, timing, event order, text meaning) |
 | `localize.py` | Responsible-line scorers plus the remove-the-line faithfulness check |
 | `retrieve_windows.py` | Scores lines using similar past windows |
-| `llm_whatif.py` | What-if analysis of an LLM line-picker under assumed accuracy and hallucination rates (not a measurement of any LLM) |
+| `line_picker_checks.py` | What a grounding check and a retrieval-based verification add to a line picker with fixed accuracy q = 0.4 and invalid-citation rate h = 0.3 |
 | `hadoop_real.py` | Hadoop cluster logs with leave-one-run-out testing |
 | `logchunks_eval.py` | Aligns labelled failure chunks to build-log lines and scores the same scorers |
-| `scripted_streams.py`, `experiment.py`, `report.py` | The first experiment, on scripted (not real-world) logs, and its chart |
+| `fault_streams.py`, `experiment.py`, `report.py` | The first experiment, on log streams built from message templates with injected faults, and its chart |
 
 Results are written to `docs/*.json`. Raw datasets live under `data/` and are ignored by git.

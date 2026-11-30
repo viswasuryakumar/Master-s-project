@@ -17,10 +17,19 @@ mean = lambda xs: float(np.mean(xs))
 
 
 def head(t):
+    """Print a section heading framed by lines of '=' signs.
+
+    Args:
+        t: heading text.
+    """
     print("\n" + "=" * 78 + f"\n{t}\n" + "=" * 78)
 
 
 def split():
+    """Print how the way the data is split changes F1 (from docs/bgl_real_results.json).
+
+    Columns: window size, keyword rule, model with a time split, model with a shuffled split.
+    """
     head("1. Does the way you split the data change the answer?   (re-run: streaming.bgl_real run)")
     runs = load("bgl_real_results.json")["runs"]
     print(f"{'window':>7} {'keyword rule':>14} {'model, time split':>19} {'model, shuffled split':>23}")
@@ -31,6 +40,10 @@ def split():
 
 
 def identity():
+    """Print the machine-identity check (from docs/bgl_identity_results.json).
+
+    Columns: window size and F1 with numeric machine id, with one-hot machine id, and without it.
+    """
     head("2. Does 'which machine sent it' help or hurt?   (re-run: streaming.bgl_identity)")
     r = load("bgl_identity_results.json")
     cols = ["all_numeric_id", "all_onehot_id", "no_identity"]
@@ -40,6 +53,10 @@ def identity():
 
 
 def features():
+    """Print the feature-set comparison (from docs/bgl_featuresets_results.json).
+
+    Columns: feature set, F1 at 5 and 20 messages, and recall at 5% false alarms at 5 messages.
+    """
     head("3. Which kinds of information detect best?   (re-run: streaming.featuresets, ~15 min)")
     r = load("bgl_featuresets_results.json")
     names = [k for k, v in next(iter(next(iter(r.values())).values())).items() if isinstance(v, dict) and "f1" in v]
@@ -50,6 +67,10 @@ def features():
 
 
 def recall():
+    """Print the alarm-cutoff tuning table (from docs/bgl_recall_results.json) for 20-message windows.
+
+    Columns: variant, F1, precision and recall.
+    """
     head("4. Tuning the alarm cutoff   (re-run: streaming.bgl_recall)")
     r = load("bgl_recall_results.json")["20"]
     names = [k for k, v in next(iter(r.values())).items() if isinstance(v, dict)]
@@ -60,6 +81,11 @@ def recall():
 
 
 def latency():
+    """Print alarm speed and false alarms (from docs/bgl_latency_results.json).
+
+    Columns: detector, share of alert episodes caught, median messages to the alarm, and false
+    alarms per 1,000 quiet windows.
+    """
     head("5. Alarm speed and false alarms   (re-run: streaming.bgl_latency)")
     r = load("bgl_latency_results.json")
     print(f"{'detector':24s} {'episodes caught':>16} {'median msgs to alarm':>22} {'false alarms /1k quiet':>24}")
@@ -69,6 +95,13 @@ def latency():
 
 
 def locate():
+    """Print the responsible-line results for BGL (from docs/bgl_localize_results.json and
+    docs/bgl_retrieval_results.json).
+
+    Columns: method, share where the right line is first, share where it is in the top 3, and how
+    much the alarm score drops when the picked line is removed; then the similar-window retrieval
+    results.
+    """
     head("6. Which line is responsible? BGL hard cases   (re-run: streaming.localize, then streaming.retrieve_windows)")
     r = load("bgl_localize_results.json")
     print(f"{'method':16s} {'right line first':>17} {'in top 3':>9} {'alarm-score drop if line removed':>34}")
@@ -83,6 +116,12 @@ def locate():
 
 
 def logchunks():
+    """Print the responsible-line results on build logs (from docs/logchunks_results.json and
+    docs/logchunks_results_by_repo.json).
+
+    Columns: method, right line first with a time split, right line first on unseen projects, and
+    the median share of the log read before the first labelled line.
+    """
     head("7. Same question on real build logs (LogChunks)   (re-run: streaming.logchunks_eval, and ... repo)")
     a, b = load("logchunks_results.json"), load("logchunks_results_by_repo.json")
     print(f"{'method':12s} {'time split':>11} {'unseen projects':>16} {'share of log read (unseen)':>28}")

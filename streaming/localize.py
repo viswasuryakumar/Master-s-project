@@ -43,12 +43,38 @@ METHODS = ["random", "last_line", "keyword", "rarest", "retrieval", "retrieval+r
 
 
 def best_threshold(y, p):
+    """Pick the alarm cutoff that gives the best F1.
+
+    Args:
+        y: true 0/1 labels of the validation windows.
+        p: model scores (probabilities) for the same windows.
+
+    Returns:
+        The score value to use as the cutoff (raise an alarm when the score is at least this).
+    """
     pr, rc, th = precision_recall_curve(y, p)
     f = 2 * pr[:-1] * rc[:-1] / np.maximum(pr[:-1] + rc[:-1], 1e-9)
     return float(th[np.argmax(f)])
 
 
 def scores_matrix(method, t, kw, prior, rare, rng):
+    """Score every line of every window with one localisation method; higher means more likely responsible.
+
+    Methods: random; last_line; keyword (error-word score of the line's type); rarest (rarity of the
+    type in training); retrieval (past alert rate of the type); retrieval+rare (retrieval with
+    rarity as the tie-break). Tiny random noise breaks ties, except for last_line.
+
+    Args:
+        method: name of the method.
+        t: (windows x W) message-type ids.
+        kw: keyword score per message type.
+        prior: past alert rate per message type (training period).
+        rare: rarity score per message type.
+        rng: numpy RandomState.
+
+    Returns:
+        (windows x W) matrix of scores.
+    """
     n = t.shape[0]
     noise = rng.rand(n, W) * 1e-6
     if method == "random":
@@ -67,6 +93,16 @@ def scores_matrix(method, t, kw, prior, rare, rng):
 
 
 def loc_metrics(S, yl):
+    """Score line rankings against the labelled alert lines.
+
+    Args:
+        S: (windows x W) line scores.
+        yl: (windows x W) 0/1 matrix, 1 where a line is a labelled alert line.
+
+    Returns:
+        (metrics, order): a dict with top1 (best-ranked line is an alert), top3 (an alert is in the
+        three best) and mrr (mean reciprocal rank of the first alert), and the line ranking per window.
+    """
     order = np.argsort(-S, axis=1)
     ranked = np.take_along_axis(yl, order, axis=1)
     first = ranked.argmax(1)
@@ -75,11 +111,32 @@ def loc_metrics(S, yl):
 
 
 def window_dict(d, tid, lvl, node, ts, y):
+    """Pack window arrays into the dict layout that featurize() expects.
+
+    Args:
+        d: dict of cached log arrays (supplies the keyword table and the sizes).
+        tid, lvl, node, ts, y: (windows x W) arrays of message type, severity, node, time, label.
+
+    Returns:
+        Dict with the arrays flattened window after window.
+    """
     return {"tid": tid.ravel(), "lvl": lvl.ravel(), "node": node.ravel(), "ts": ts.ravel(), "y": y.ravel(),
             "kw": d["kw"], "ntpl": d["ntpl"], "nlev": d["nlev"]}
 
 
 def predict(model, d, tid, lvl, node, ts, y, top):
+    """Score windows with the alarm model.
+
+    Args:
+        model: trained alarm model.
+        d: dict of cached log arrays.
+        tid, lvl, node, ts, y: (windows x W) arrays describing the windows, possibly with a line
+            replaced to test its influence.
+        top: ids of the most common message types.
+
+    Returns:
+        The model's alert probability for each window.
+    """
     n = tid.shape[0]
     wd = window_dict(d, tid, lvl, node, ts, y)
     F, _, _ = featurize(wd, np.arange(n) * W, W, top)
@@ -87,12 +144,28 @@ def predict(model, d, tid, lvl, node, ts, y, top):
 
 
 def main():
+    """Benchmark the responsible-line scorers and test whether their picks matter to the detector.
+
+    Steps:
+        1. Load the parsed BGL arrays and build the retrieval index (alert rate per message type)
+           from the training period only.
+        2. Train the alarm model (message types + severity + timing) and tune its cutoff on
+           validation windows.
+        3. Take test windows that contain an alert line; mark the 'hard' ones (alerts are at most
+           25% of the window).
+        4. For each scorer, rank the lines and compute top-1, top-3 and MRR.
+        5. Faithfulness: replace the scorer's top line with a harmless INFO message and see how much
+           the alarm score drops (the true alert line is the reference).
+        6. Write docs/bgl_localize_results.json and print the tables.
+    """
+    # Load data and set the split points (fit 0-56%, validation 56-70%, test 70-100%).
     d = dict(np.load(CACHE))
     N = len(d["tid"])
     split, cut = int(N * TRAIN_FRAC), int(N * TRAIN_FRAC * 0.8)
     d["ntpl"], d["nlev"] = len(d["templates"]) + 1, len(d["levels"])
     V = d["ntpl"]
     # retrieval index = training period only
+    # Retrieval index: how often each message type was an alert in the training period.
     cnt = np.bincount(d["tid"][:split], minlength=V).astype(float)
     alr = np.bincount(d["tid"][:split][d["y"][:split] == 1], minlength=V).astype(float)
     g = alr.sum() / cnt.sum()
@@ -101,22 +174,33 @@ def main():
     # neutral message: most frequent never-alert type seen in training with level INFO
     info = int(list(d["levels"]).index("INFO"))
     cand = np.argsort(-cnt)
+    # A harmless typical INFO message, used to blank out a line in the faithfulness test.
     neutral = int(next(c for c in cand if alr[c] == 0 and cnt[c] > 0))
     res = {}
     for seed in SEEDS:
         rng = np.random.RandomState(seed)
         # detector
+        # Train the detector (message types + severity + timing) and tune its alarm cutoff on validation windows.
         top = np.argsort(-np.bincount(d["tid"][:cut], minlength=V))[:TOPK]
-        def sample(lo, hi, n):
+        def pick_starts(lo, hi, n):
+            """Randomly choose non-overlapping window start positions in a period.
+
+            Args:
+                lo, hi: start (inclusive) and end (exclusive) message positions.
+                n: maximum number of windows.
+
+            Returns:
+                Array of up to n window start positions.
+            """
             st = np.arange(lo + rng.randint(W), hi - W, W)
             return rng.choice(st, min(n, len(st)), replace=False)
-        Ff, yf, _ = featurize(d, sample(0, cut, N_FIT), W, top)
-        Fv, yv, _ = featurize(d, sample(cut, split, N_VAL), W, top)
+        Ff, yf, _ = featurize(d, pick_starts(0, cut, N_FIT), W, top)
+        Fv, yv, _ = featurize(d, pick_starts(cut, split, N_VAL), W, top)
         stk = lambda F: np.hstack([F[k] for k in GROUPS])
         model = HistGradientBoostingClassifier(max_iter=150, learning_rate=0.1, random_state=seed).fit(stk(Ff), yf)
         thr = best_threshold(yv, model.predict_proba(stk(Fv))[:, 1])
         # test windows with >=1 alert line
-        starts = sample(split, N, 10 * N_WIN)
+        starts = pick_starts(split, N, 10 * N_WIN)
         idx = starts[:, None] + np.arange(W)[None, :]
         yl = d["y"][idx]
         keep = yl.sum(1) >= 1
@@ -129,6 +213,7 @@ def main():
         r = {"alert_windows": int(len(yl)), "hard_windows": int(hard.sum()),
              "detector_flag_rate_on_alert_windows": float(flagged.mean()),
              "mean_alert_fraction": float(frac.mean()), "hard_mean_alert_fraction": float(frac[hard].mean())}
+        # For each scorer: rank the lines, then check the ranking and test whether its top pick is what the detector relies on.
         for m in METHODS:
             S = scores_matrix(m, t, d["kw"], prior, rare, rng)
             all_m, order = loc_metrics(S, yl)
@@ -164,6 +249,7 @@ def main():
                        "deletion_mean_score_drop_hard": float((p0[orow] - p_or).mean())}
         res[str(seed)] = r
         print(seed, {m: (round(r[m]["all"]["top1"], 3), round(r[m]["hard"]["top1"], 3), round(r[m]["deletion_flip_rate"], 3)) for m in METHODS}, flush=True)
+    # Save the results and print the mean over seeds.
     json.dump(res, open(OUT, "w"), indent=1)
     print("\nmean over seeds (alert windows / hard subset)")
     any_r = res[str(SEEDS[0])]

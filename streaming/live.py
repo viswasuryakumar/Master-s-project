@@ -1,9 +1,9 @@
-"""Streaming demo: online parse -> sliding-window features -> stage 1 (cheap model) -> stage 2 (stub).
+"""Streaming demo: online parse -> sliding-window features -> stage 1 (cheap model) -> stage 2 (rule-based explainer).
 
 Replays BGL lines that come AFTER the training period through the pipeline one message at a time,
-exactly as a live tail would. Stage 2 stands in for your BERT/Llama model: it is a STUB (a
-rule-based explainer), because no GPU model is used. The point it
-demonstrates is cost: stage 2 only sees the windows stage 1 flags.
+as a live tail would. Stage 2 is a rule-based explainer that lists the most frequent message types
+of a flagged window and the error keywords they contain. The point of the two stages is cost:
+stage 2 only sees the windows stage 1 flags.
 
   .venv/bin/python -m streaming.live [--messages 300000] [--window 20] [--threshold 0.5]
 """
@@ -23,14 +23,33 @@ from streaming.drain import DrainLite
 GROUPS = ["identity", "severity", "templates", "numeric"]
 
 
-def stage2_stub(window_templates):
-    """Placeholder for an LLM. Summarises why a window was flagged (no model call)."""
+def explain_window(window_templates):
+    """Explain a flagged window with simple rules.
+
+    Takes the message-type texts of a flagged window, finds the two most frequent, and lists which
+    error keywords they contain.
+
+    Args:
+        window_templates: list of message-type texts, one per message in the window.
+
+    Returns:
+        Dict with 'top_templates' (the two most frequent types) and 'keyword_hits' (error words in them).
+    """
     top = Counter(window_templates).most_common(2)
     hits = sorted({k for t, _ in top for k in KEYWORDS if k in t.lower()})
     return {"top_templates": [t for t, _ in top], "keyword_hits": hits}
 
 
 def main():
+    """Replay messages after the training period through a two-stage pipeline.
+
+    Steps: train the stage-1 detector on training windows; warm up the online message parser; stream
+    the unseen messages and make one decision per window; windows flagged by stage 1 go to
+    stage 2 (the rule-based explainer); finally print and save how many windows were flagged and how
+    accurate the flags were (docs/bgl_live_demo.json).
+
+    Command-line options: --messages, --window and --threshold.
+    """
     ap = argparse.ArgumentParser()
     ap.add_argument("--messages", type=int, default=300000)
     ap.add_argument("--window", type=int, default=20)
@@ -38,6 +57,7 @@ def main():
     a = ap.parse_args()
     W = a.window
 
+    # Load data and train stage 1 on the training period.
     d = dict(np.load(CACHE))
     N = len(d["tid"])
     split = int(N * TRAIN_FRAC)
@@ -51,6 +71,7 @@ def main():
     print(f"stage 1 trained on {len(y)} windows (alert rate {y.mean():.3f})")
 
     # warm the online template miner on the training period so template ids match the model
+    # Warm up the online parser on the training period so message-type ids match the model.
     drain, nodes, levels = DrainLite(), {}, {}
     names = list(d["levels"])
     levels = {n: i for i, n in enumerate(names)}
@@ -61,6 +82,7 @@ def main():
     # node ids: rebuild the same mapping (first-seen order) while warming
     t0 = time.time()
     kept = 0                      # index over parsed messages, same as the training split index
+    # Stream the unseen messages with one decision per window.
     with open(LOG, encoding="latin-1") as f:
         for line in f:
             p = line.split(None, 9)
@@ -90,13 +112,15 @@ def main():
             prob = model.predict_proba(stack(Fw, GROUPS))[0, 1] if True else 0
             t_stage1 += time.perf_counter() - ts0
             n_win += 1
+            # Stage 1 flags a window; flagged windows are passed to stage 2 (the rule-based explainer).
             flagged = prob >= a.threshold
             n_flag += flagged
             tp += flagged and yw[0] == 1
             fp += flagged and yw[0] == 0
             fn += (not flagged) and yw[0] == 1
             if flagged and len(stage2_calls) < 3:
-                stage2_calls.append(stage2_stub([drain.template_text(b[0]) for b in buf]))
+                stage2_calls.append(explain_window([drain.template_text(b[0]) for b in buf]))
+    # Summarise how many windows were flagged and how accurate the flags were.
     prec = tp / max(1, tp + fp)
     rec = tp / max(1, tp + fn)
     out = {"messages": a.messages, "window": W, "threshold": a.threshold, "windows": n_win,

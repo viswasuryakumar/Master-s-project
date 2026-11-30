@@ -23,6 +23,22 @@ GROUPS = ["identity", "severity", "templates", "numeric"]
 
 
 def onehot_identity(d, starts, W, top_nodes):
+    """Describe the machines seen in each window as a one-hot category.
+
+    For every window of W messages, find the node that sent the most messages (the modal node)
+    and encode it as a one-hot vector over `top_nodes` (the most frequent nodes in the training
+    period) plus one 'other' slot. Also count how many different nodes appear in the window.
+
+    Args:
+        d: dict of cached log arrays; uses d["node"], the node id of every message.
+        starts: array of window start positions into those arrays.
+        W: number of messages per window.
+        top_nodes: ids of the most frequent training nodes that get their own category.
+
+    Returns:
+        (one_hot, distinct_nodes): a (windows x (len(top_nodes)+1)) float matrix and a
+        (windows x 1) column holding the number of distinct nodes in each window.
+    """
     idx = starts[:, None] + np.arange(W)[None, :]
     nd = d["node"][idx]
     modal = np.array([np.bincount(r).argmax() for r in nd])
@@ -36,6 +52,18 @@ def onehot_identity(d, starts, W, top_nodes):
 
 
 def main():
+    """Test whether node identity is a shortcut, encoding it as a category instead of a number.
+
+    Steps:
+        1. Load the parsed BGL arrays and fix the chronological split (first 70% train, rest test).
+        2. For each seed and window size, pick training windows and later-period test windows at random.
+        3. Build the usual feature groups plus a one-hot identity group and a node-count group.
+        4. Retrain a random forest for each variant: numeric node id, one-hot node id,
+           no identity, one-hot alone, node count alone.
+        5. Score F1, precision and recall on the test windows, write docs/bgl_identity_results.json
+           and print the mean and standard deviation of F1 over seeds.
+    """
+    # Load data and fix the chronological split.
     d = dict(np.load(CACHE))
     N = len(d["tid"])
     split = int(N * TRAIN_FRAC)
@@ -44,15 +72,19 @@ def main():
         rng = np.random.RandomState(seed)
         counts = np.bincount(d["tid"][:split], minlength=int(d["tid"].max()) + 1)
         top = np.argsort(-counts)[:TOPK]
+        # The 50 most frequent nodes in training are the categories for the one-hot identity feature.
         top_nodes = np.argsort(-np.bincount(d["node"][:split]))[:TOPN]
         for W in WINDOWS:
+            # Pick training and test windows at random.
             tr_s = windows_idx(0, split, W, 60000, rng)
             te_s = windows_idx(split, N, W, 40000, rng)
             Ftr, ytr, _ = featurize(d, tr_s, W, top)
             Fte, yte, _ = featurize(d, te_s, W, top)
+            # Add the categorical identity features to both feature sets.
             for F, s in ((Ftr, tr_s), (Fte, te_s)):
                 oh, nc = onehot_identity(d, s, W, top_nodes)
                 F["onehot"], F["nodecount"] = np.hstack([oh, nc]), nc
+            # Variants: numeric ID, one-hot ID, no identity, and identity alone.
             cfgs = {
                 "all_numeric_id": GROUPS,
                 "all_onehot_id": ["onehot", "severity", "templates", "numeric"],
@@ -61,12 +93,14 @@ def main():
                 "nodecount_only": ["nodecount"],
             }
             r = {}
+            # Fit each variant and score it on the later period.
             for name, groups in cfgs.items():
                 m = RandomForestClassifier(100, min_samples_leaf=3, n_jobs=-1, random_state=seed)
                 m.fit(stack(Ftr, groups), ytr)
                 r[name] = scores(yte, m.predict(stack(Fte, groups)))
             res.setdefault(str(W), {})[str(seed)] = r
             print(f"seed {seed} W={W}: " + "  ".join(f"{k}={v['f1']:.3f}" for k, v in r.items()), flush=True)
+    # Save the results and print the mean over seeds.
     json.dump(res, open(OUT, "w"), indent=1)
     names = list(next(iter(next(iter(res.values())).values())))
     print("\nmean±std F1 over seeds")

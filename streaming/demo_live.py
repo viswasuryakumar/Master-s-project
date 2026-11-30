@@ -28,16 +28,49 @@ RED, GREEN, DIM, BOLD, END = "\033[91m", "\033[92m", "\033[2m", "\033[1m", "\033
 
 
 def best_threshold(y, p):
+    """Pick the alarm cutoff that gives the best F1.
+
+    Args:
+        y: true 0/1 labels of the validation windows.
+        p: model scores (probabilities) for the same windows.
+
+    Returns:
+        The score value to use as the cutoff (raise an alarm when the score is at least this).
+    """
     pr, rc, th = precision_recall_curve(y, p)
     f = 2 * pr[:-1] * rc[:-1] / np.maximum(pr[:-1] + rc[:-1], 1e-9)
     return float(th[np.argmax(f)])
 
 
 def stack(F):
+    """Join the feature groups the detector uses (message types, severity, timing) into one matrix.
+
+    Args:
+        F: dict of feature matrices by group name.
+
+    Returns:
+        One matrix with the groups in the order of GROUPS.
+    """
     return np.hstack([F[g] for g in GROUPS])
 
 
 def main():
+    """Run the live demo: stream real, unseen BGL messages and raise alarms with suspect lines.
+
+    Steps:
+        1. Train a gradient-boosting detector on windows from the early part of the log and tune
+           its alarm cutoff on a later slice; build the per-message-type alert-rate table.
+        2. Warm up the online message parser on the training period so message types get the
+           same ids the model was trained with.
+        3. Stream messages one at a time from the unseen period; every W messages form a window.
+        4. Score each window. On an alarm, print the three most suspect lines (ranked by how
+           often their message type was an alert in training) and check them against the
+           answer key.
+        5. Print a summary: windows, alarms, real versus false alarms, alert windows caught.
+
+    Command-line options: --window, --messages, --delay and --from-start.
+    """
+    # Command-line options.
     ap = argparse.ArgumentParser()
     ap.add_argument("--window", type=int, default=20)
     ap.add_argument("--messages", type=int, default=8000, help="how many messages to stream")
@@ -46,6 +79,7 @@ def main():
     a = ap.parse_args()
     W = a.window
 
+    # Load the parsed log and set the split points.
     d = dict(np.load(CACHE))
     N = len(d["tid"])
     split, cut = int(N * TRAIN_FRAC), int(N * TRAIN_FRAC * 0.8)
@@ -53,6 +87,7 @@ def main():
     d["ntpl"], d["nlev"] = V, len(d["levels"])
     rng = np.random.RandomState(0)
 
+    # Step 1: train the detector and tune its alarm cutoff.
     print(f"{BOLD}Step 1/3  Training the detector on the early part of the log...{END}")
     top = np.argsort(-np.bincount(d["tid"][:cut], minlength=V))[:TOPK]
     Ff, yf, _ = featurize(d, windows_idx(0, cut, W, 40000, rng), W, top)
@@ -65,9 +100,11 @@ def main():
     prior = (alr + 2 * g) / (cnt + 2)
     print(f"           trained on {len(yf):,} windows; alarm cutoff tuned on a later slice = {thr:.4f}")
 
+    # Start just before the first alert (unless --from-start) so alarms appear quickly.
     first_alert = int(np.argmax(d["y"][split:] == 1)) + split
     start = split if a.from_start else max(split, first_alert - 300)
     print(f"{BOLD}Step 2/3  Warming up the online message parser on the training period...{END}")
+    # Step 2: the online parser reads the training period first so message types get the same ids.
     drain, nodes = DrainLite(), {}
     levels = {n: i for i, n in enumerate(d["levels"])}
     buf = []
@@ -75,6 +112,7 @@ def main():
     print(f"{BOLD}Step 3/3  Streaming {a.messages:,} unseen messages ({W} per window). Alarm = detector score >= {thr:.4f}{END}\n")
     kept = 0
     t_start = time.time()
+    # Step 3: stream messages one at a time; every W messages form a window.
     with open(LOG, encoding="latin-1") as f:
         for line in f:
             p = line.split(None, 9)
@@ -95,12 +133,14 @@ def main():
                 continue
             w = {k: np.array([b[j] for b in buf]) for k, j in (("tid", 0), ("lvl", 1), ("node", 2), ("ts", 3), ("y", 4))}
             w.update(kw=d["kw"], ntpl=V, nlev=d["nlev"])
+            # Turn the window into a feature row and score it.
             Fw, yw, _ = featurize(w, np.array([0]), W, top)
             prob = float(model.predict_proba(stack(Fw))[0, 1])
             truth = bool(yw[0])
             stats["windows"] += 1
             stats["alert_windows"] += truth
             label = f"window {stats['windows']:4d}  score {prob:.3f}"
+            # Alarm: show whether it is a real alert and the three most suspect message types.
             if prob >= thr:
                 stats["alarms"] += 1
                 stats["true_alarms"] += truth
@@ -123,6 +163,7 @@ def main():
                 print(f"{DIM}ok    {label}{END}{miss}")
             buf = []
             time.sleep(a.delay)
+    # Summary of the run.
     s = stats
     print(f"\n{BOLD}Summary{END}: {s['msgs']:,} messages, {s['windows']} windows in {time.time() - t_start:.0f}s")
     print(f"  windows containing a real alert: {s['alert_windows']}; alarms raised: {s['alarms']} "
