@@ -12,7 +12,7 @@ import numpy as np
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import f1_score, precision_score, recall_score
 
-from streaming.synth import generate
+from streaming.scripted_streams import make_streams
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SEEDS = [42, 1, 2, 3, 4]
@@ -117,8 +117,8 @@ def stack(feats, groups):
 
 
 def run_seed(seed):
-    train_hosts = generate(seed)                                    # faults concentrated on hosts 0-3
-    shift_hosts = generate(seed + 1000, fault_hosts=tuple(range(20, 24)))   # faults on other hosts
+    train_hosts = make_streams(seed)                                    # faults concentrated on hosts 0-3
+    shift_hosts = make_streams(seed + 1000, fault_hosts=tuple(range(20, 24)))   # faults on other hosts
     # vocabulary of masked templates from the training slots only
     vocab = {}
     for hd in train_hosts:

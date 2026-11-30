@@ -1,7 +1,7 @@
-"""Synthetic cloud-service log streams with injected fault episodes and ground truth.
+"""Scripted (not real-world) cloud-service log streams with injected fault episodes and ground truth.
 
-SYNTHETIC DATA: this stands in for real cloud logs so the comparison is controlled and
-reproducible. Results on it say nothing about real-world accuracy.
+These streams stand in for real cloud logs so the comparison is controlled and reproducible.
+Results on them say nothing about real-world accuracy.
 
 Each host emits one stream. A host's stream is cut into slots; a slot may contain one fault
 episode. `fault_hosts` receive most episodes, which creates a host-identity shortcut on purpose
@@ -42,7 +42,7 @@ def _fill(template, rng, ms_scale=1.0):
             .replace("{n}", str(rng.randint(1, 250))))
 
 
-def generate(seed, n_hosts=30, slots=10, slot_len=400, fault_hosts=(0, 1, 2, 3),
+def make_streams(seed, n_hosts=30, slots=10, slot_len=400, fault_hosts=(0, 1, 2, 3),
              p_fault_host=0.9, p_other=0.2):
     """Return a list of per-host dicts with arrays: ts, text, fault (bool), episode (id, -1 none)."""
     rng = np.random.RandomState(seed)
