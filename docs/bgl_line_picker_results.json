@@ -1,0 +1,77 @@
+{
+ "42": {
+  "baselines": {
+   "random": 0.10410557184750734,
+   "keyword": 0.4809384164222874,
+   "windows": 682,
+   "tau_tuned_on_validation": 0.3,
+   "retrieval": 0.656891495601173
+  },
+  "picks": {
+   "random": {
+    "picker_alone": 0.2727272727272727,
+    "+grounding": 0.4780058651026393,
+    "+grounding+verify": 0.6539589442815249,
+    "verify_replaced_frac": 0.873900293255132,
+    "retrieval": 0.656891495601173
+   },
+   "plausible": {
+    "picker_alone": 0.2932551319648094,
+    "+grounding": 0.4912023460410557,
+    "+grounding+verify": 0.6392961876832844,
+    "verify_replaced_frac": 0.8680351906158358,
+    "retrieval": 0.6495601173020528
+   }
+  }
+ },
+ "1": {
+  "baselines": {
+   "random": 0.09117221418234443,
+   "keyword": 0.492040520984081,
+   "windows": 691,
+   "tau_tuned_on_validation": 0.3,
+   "retrieval": 0.6613603473227206
+  },
+  "picks": {
+   "random": {
+    "picker_alone": 0.28075253256150506,
+    "+grounding": 0.4804630969609262,
+    "+grounding+verify": 0.6599131693198264,
+    "verify_replaced_frac": 0.8668596237337193,
+    "retrieval": 0.6613603473227206
+   },
+   "plausible": {
+    "picker_alone": 0.3068017366136035,
+    "+grounding": 0.5007235890014472,
+    "+grounding+verify": 0.6410998552821997,
+    "verify_replaced_frac": 0.8437047756874095,
+    "retrieval": 0.6497829232995659
+   }
+  }
+ },
+ "2": {
+  "baselines": {
+   "random": 0.10755813953488372,
+   "keyword": 0.47674418604651164,
+   "windows": 688,
+   "tau_tuned_on_validation": 0.5,
+   "retrieval": 0.6438953488372093
+  },
+  "picks": {
+   "random": {
+    "picker_alone": 0.25726744186046513,
+    "+grounding": 0.4636627906976744,
+    "+grounding+verify": 0.6453488372093024,
+    "verify_replaced_frac": 0.8880813953488372,
+    "retrieval": 0.6438953488372093
+   },
+   "plausible": {
+    "picker_alone": 0.2819767441860465,
+    "+grounding": 0.44622093023255816,
+    "+grounding+verify": 0.6177325581395349,
+    "verify_replaced_frac": 0.8677325581395349,
+    "retrieval": 0.6293604651162791
+   }
+  }
+ }
+}
