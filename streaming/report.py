@@ -12,11 +12,32 @@ A, WS = d["agg"], [str(w) for w in d["windows"]]
 
 
 def m(W, cfg, k):
+    """Look up a metric in the saved results.
+
+    Args:
+        W: window size (as a string key).
+        cfg: configuration name.
+        k: metric name.
+
+    Returns:
+        (mean, std) of the metric across seeds; mean is None when it is missing.
+    """
     v = A[W][cfg][k]
     return v["mean"], v["std"]
 
 
 def fmt(W, cfg, k, pct=False):
+    """Format a metric as 'mean±std' with three decimals, or 'n/a' when it is missing.
+
+    Args:
+        W: window size (as a string key).
+        cfg: configuration name.
+        k: metric name.
+        pct: not used.
+
+    Returns:
+        The formatted string.
+    """
     mean, std = m(W, cfg, k)
     if mean is None:
         return "n/a"

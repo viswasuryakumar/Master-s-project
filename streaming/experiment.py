@@ -12,7 +12,7 @@ import numpy as np
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import f1_score, precision_score, recall_score
 
-from streaming.scripted_streams import make_streams
+from streaming.fault_streams import make_streams
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SEEDS = [42, 1, 2, 3, 4]
@@ -28,18 +28,45 @@ MS = re.compile(r"(\d+)ms")
 
 
 def template(text):
+    """Mask variable parts of a message so similar messages share one template.
+
+    Replaces IP addresses, 8-digit hex values and other numbers with the tokens <ip>, <hex> and <n>.
+
+    Args:
+        text: raw message text.
+
+    Returns:
+        The masked text.
+    """
     for rx, rep in MASKS:
         text = rx.sub(rep, text)
     return text
 
 
 def keyword_score(text):
+    """Score a message by the error words it contains.
+
+    Args:
+        text: message text.
+
+    Returns:
+        Sum of the weights of the KEYWORDS found in the lower-cased text (0 if none).
+    """
     low = text.lower()
     return sum(w for k, w in KEYWORDS.items() if k in low)
 
 
 def prep(host, vocab):
-    """Per-message arrays so windows are cheap slices."""
+    """Convert one host's messages into per-message arrays so windows are cheap slices.
+
+    Args:
+        host: dict from make_streams (message text, time, fault flags).
+        vocab: dict mapping masked template text to an id (built from the training slots).
+
+    Returns:
+        (templates, template_ids, severity_codes, latency_ms, keyword_scores). Template id
+        len(vocab) means 'unseen template'; latency is nan when a message has no latency.
+    """
     tpls = [template(t) for t in host["text"]]
     tid = np.array([vocab.get(t, len(vocab)) for t in tpls])           # last id = unseen template
     lvl = np.array([LEVELS[t.split(" ", 1)[0]] for t in host["text"]])
@@ -52,7 +79,23 @@ GROUPS = ["identity", "severity", "templates", "numeric"]
 
 
 def window_features(h, a, b, tid, lvl, ms, kw, ts, V):
-    """Streaming feature sets for messages [a, b]: identity, severity, template bag, numeric."""
+    """Describe messages a..b (inclusive) of one host as four feature groups.
+
+    Groups: identity (the host id), severity (share of INFO, WARN, ERROR), templates (share of
+    each known template, one slot for unseen templates, plus the entropy of the mix) and numeric
+    (latency mean and maximum, share of messages that carry a latency, and the mean and minimum
+    gap between messages).
+
+    Args:
+        h: host id.
+        a, b: first and last message position of the window.
+        tid, lvl, ms, kw, ts: per-message arrays from prep (template id, severity, latency,
+            keyword score, time).
+        V: number of known templates.
+
+    Returns:
+        Dict of feature lists by group name.
+    """
     t, l, m = tid[a:b + 1], lvl[a:b + 1], ms[a:b + 1]
     cnt = np.bincount(t, minlength=V + 1).astype(float)
     p = cnt[cnt > 0] / cnt.sum()
@@ -68,7 +111,19 @@ def window_features(h, a, b, tid, lvl, ms, kw, ts, V):
 
 
 def build(hosts, vocab, W, train_slots):
-    """Windows ending every STEP messages. Returns feature groups, labels, meta, keyword scores."""
+    """Cut every host's stream into windows ending every STEP messages and describe each one.
+
+    Args:
+        hosts: list of host streams from make_streams.
+        vocab: template vocabulary from the training slots.
+        W: window size in messages.
+        train_slots: number of slots (blocks of messages) counted as training time.
+
+    Returns:
+        (feature_groups, labels, split, host_ids, window_ends, episode_ids, keyword_scores).
+        A window's label is 1 if its last message belongs to a fault episode; split is 0 for
+        training time and 1 for later time.
+    """
     V = len(vocab)
     feats = {g: [] for g in GROUPS}
     y, split, host_id, end_idx, ep, kws = [], [], [], [], [], []
@@ -88,7 +143,21 @@ def build(hosts, vocab, W, train_slots):
 
 
 def episode_metrics(hosts, pred, y, ep, host_id, end_idx, mask):
-    """Episode recall, median messages-to-detect after onset, false alarms per 1000 normal windows."""
+    """Measure detection of fault episodes by a set of window predictions.
+
+    Args:
+        hosts: list of host streams (used to find when each episode starts).
+        pred: 0/1 prediction per window.
+        y: true 0/1 label per window.
+        ep: episode id per window (-1 outside episodes).
+        host_id: host of each window (kept for reference).
+        end_idx: position at which each window ends.
+        mask: boolean selector of the windows to evaluate (for example the test period).
+
+    Returns:
+        Dict with the number of episodes, the share detected, the median number of messages from
+        the episode start to the first alarm, and false alarms per 1,000 normal windows.
+    """
     onsets = {}
     for hd in hosts:
         for e in np.unique(hd["episode"]):
@@ -108,35 +177,71 @@ def episode_metrics(hosts, pred, y, ep, host_id, end_idx, mask):
 
 
 def clf_scores(y, pred):
+    """Compute F1, precision and recall for 0/1 predictions.
+
+    Args:
+        y: true 0/1 labels.
+        pred: predicted 0/1 labels.
+
+    Returns:
+        Dict with keys f1, precision and recall.
+    """
     return {"f1": f1_score(y, pred, zero_division=0), "precision": precision_score(y, pred, zero_division=0),
             "recall": recall_score(y, pred, zero_division=0)}
 
 
 def stack(feats, groups):
+    """Join the chosen feature groups side by side into one matrix.
+
+    Args:
+        feats: dict of feature matrices by group name.
+        groups: names of the groups to use.
+
+    Returns:
+        The concatenated matrix, or None when `groups` is empty.
+    """
     return np.hstack([feats[g] for g in groups]) if groups else None
 
 
 def run_seed(seed):
+    """Run the whole comparison for one seed on the fault streams.
+
+    Steps: build two sets of fault streams (faults on the same hosts as training, and on other hosts);
+    build the template vocabulary from the training slots; then for each window size train the
+    keyword rule and the feature-set models (all groups, one group removed, one group alone),
+    score them on later time and on the unseen hosts, and run a random-split leakage check.
+
+    Args:
+        seed: random seed for the data and the models.
+
+    Returns:
+        Dict of metrics by window size and configuration.
+    """
+    # Two sets of fault streams: faults on the same hosts as training, and faults on other hosts.
     train_hosts = make_streams(seed)                                    # faults concentrated on hosts 0-3
     shift_hosts = make_streams(seed + 1000, fault_hosts=tuple(range(20, 24)))   # faults on other hosts
     # vocabulary of masked templates from the training slots only
+    # Message-type vocabulary from the training slots only.
     vocab = {}
     for hd in train_hosts:
         for t in hd["text"][:TRAIN_SLOTS * hd["slot_len"]]:
             vocab.setdefault(template(t), len(vocab))
     res = {}
+    # One window size at a time: build features and evaluate.
     for W in WINDOWS:
         F, y, sp, hid, ei, ep, kws = build(train_hosts, vocab, W, TRAIN_SLOTS)
         Fs, ys, sps, hids, eis, eps_, kwss = build(shift_hosts, vocab, W, 0)
         tr, te = sp == 0, sp == 1
         r = {}
         # --- current approach: keyword rule on the window, threshold tuned on train ---
+        # Keyword rule: best threshold on the training windows.
         thr = max(range(1, 12), key=lambda t: f1_score(y[tr], (kws[tr] >= t).astype(int), zero_division=0))
         kp = (kws >= thr).astype(int)
         r["keyword"] = {**clf_scores(y[te], kp[te]), **episode_metrics(train_hosts, kp, y, ep, hid, ei, te), "threshold": thr}
         ksp = (kwss >= thr).astype(int)
         r["keyword_shift"] = {**clf_scores(ys, ksp), **episode_metrics(shift_hosts, ksp, ys, eps_, hids, eis, np.ones(len(ys), bool))}
         # --- proposed: streaming feature sets + classifier, with group ablations ---
+        # Feature-group ablations.
         configs = {"all": GROUPS, "-identity": [g for g in GROUPS if g != "identity"],
                    "-severity": [g for g in GROUPS if g != "severity"],
                    "-templates": [g for g in GROUPS if g != "templates"],
@@ -161,6 +266,15 @@ def run_seed(seed):
 
 
 def aggregate(allres):
+    """Average every metric across seeds.
+
+    Args:
+        allres: dict mapping seed to the dict returned by run_seed.
+
+    Returns:
+        Dict by window size, configuration and metric, each holding the mean and standard
+        deviation over seeds (None when a value is missing).
+    """
     out = {}
     for W in WINDOWS:
         out[W] = {}
@@ -176,6 +290,7 @@ def aggregate(allres):
 
 
 def main():
+    """Run every seed, average the results and write docs/streaming_results.json."""
     allres = {s: run_seed(s) for s in SEEDS}
     agg = aggregate(allres)
     path = os.path.join(ROOT, "docs", "streaming_results.json")

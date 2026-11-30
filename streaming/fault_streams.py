@@ -1,11 +1,9 @@
-"""Scripted (not real-world) cloud-service log streams with injected fault episodes and ground truth.
-
-These streams stand in for real cloud logs so the comparison is controlled and reproducible.
-Results on them say nothing about real-world accuracy.
+"""Log streams built from message templates, with fault episodes injected at known positions.
 
 Each host emits one stream. A host's stream is cut into slots; a slot may contain one fault
-episode. `fault_hosts` receive most episodes, which creates a host-identity shortcut on purpose
-(the same kind of shortcut the early-NIDS paper probes with header fields).
+episode whose messages are labelled, which gives exact ground truth. `fault_hosts` receive most
+episodes, which creates a host-identity shortcut on purpose (the same kind of shortcut the
+early-NIDS paper probes with header fields).
 """
 import numpy as np
 
@@ -35,6 +33,19 @@ BURSTY = {"conn_storm", "auth_attack"}
 
 
 def _fill(template, rng, ms_scale=1.0):
+    """Fill the {...} fields of a message template with random values.
+
+    Fields: {id} (random id), {ms} (log-normal latency multiplied by `ms_scale`), {hex}
+    (8-digit hex), {pct} (90 to 99) and {n} (1 to 249).
+
+    Args:
+        template: message template text.
+        rng: numpy RandomState.
+        ms_scale: factor applied to the latency (rises during a slow-degradation fault).
+
+    Returns:
+        The filled-in message.
+    """
     return (template.replace("{id}", str(rng.randint(1000, 99999)))
             .replace("{ms}", str(max(1, int(rng.lognormal(3.4, 0.4) * ms_scale))))
             .replace("{hex}", "%08x" % rng.randint(0, 2**31))
@@ -44,7 +55,25 @@ def _fill(template, rng, ms_scale=1.0):
 
 def make_streams(seed, n_hosts=30, slots=10, slot_len=400, fault_hosts=(0, 1, 2, 3),
              p_fault_host=0.9, p_other=0.2):
-    """Return a list of per-host dicts with arrays: ts, text, fault (bool), episode (id, -1 none)."""
+    """Build per-host log streams from message templates, with fault episodes injected at known positions.
+
+    Each host emits one stream cut into slots; a slot may contain one fault episode (connection
+    storm, out-of-memory loop, authentication attack, silent stall or slow degradation). Hosts in
+    `fault_hosts` get most episodes, which plants a host-identity shortcut on purpose.
+
+    Args:
+        seed: random seed.
+        n_hosts: number of hosts.
+        slots: slots per host.
+        slot_len: messages per slot.
+        fault_hosts: ids of hosts that receive most episodes.
+        p_fault_host: chance of an episode in a slot for those hosts.
+        p_other: chance of an episode in a slot for the other hosts.
+
+    Returns:
+        List with one dict per host (host id, times, message text, fault flags, episode ids,
+        fault kinds, slot size and count).
+    """
     rng = np.random.RandomState(seed)
     names, weights = zip(*NORMAL)
     weights = np.array(weights, float) / sum(weights)
