@@ -2,7 +2,7 @@
 
 Replays BGL lines that come AFTER the training period through the pipeline one message at a time,
 exactly as a live tail would. Stage 2 stands in for your BERT/Llama model: it is a STUB (a
-rule-based explainer), because no GPU model is used in this simulated project. The point it
+rule-based explainer), because no GPU model is used. The point it
 demonstrates is cost: stage 2 only sees the windows stage 1 flags.
 
   .venv/bin/python -m streaming.live [--messages 300000] [--window 20] [--threshold 0.5]
