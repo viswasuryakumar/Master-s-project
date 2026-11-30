@@ -13,3 +13,4 @@ data/BGL_loghub.zip
 .tools/
 data/cloud/
 data/logchunks/
+!.env.example
