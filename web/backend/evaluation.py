@@ -90,3 +90,25 @@ def training_history(dataset: Literal['BGL', 'HDFS', 'Liberty', 'Thunderbird'] =
         raise HTTPException(422, 'The saved training history is malformed.') from None
     except OSError:
         raise HTTPException(409, 'Training history could not be read.') from None
+
+
+class GroupReportInput(ReportInput):
+    minimum_support: int = Field(default=5, ge=1, le=100000)
+    maximum_groups: int = Field(default=100, ge=1, le=1000)
+
+
+@router.post('/groups')
+def groups(body: GroupReportInput):
+    from evaluation.groups import group_report
+
+    columns = PredictionColumns(**body.columns.model_dump())
+    try:
+        with TemporaryDirectory(prefix='evaluation-groups-') as temporary:
+            path = Path(temporary) / 'predictions.csv'
+            path.write_text(body.csv_text, encoding='utf-8')
+            result = group_report(read_predictions(path, columns), body.minimum_support, body.maximum_groups)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+    if not result['overall']['coverage']['total']:
+        raise HTTPException(422, 'The CSV contains no prediction records.')
+    return {'name': body.name, **result}
