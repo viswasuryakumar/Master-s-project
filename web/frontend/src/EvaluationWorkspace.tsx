@@ -1,3 +1,4 @@
+import GroupAnalysis from './GroupAnalysis';
 import TrainingHistory from './TrainingHistory';
 import ThresholdAnalysis from './ThresholdAnalysis';
 import RunComparison from './RunComparison';
@@ -151,6 +152,7 @@ export default function EvaluationWorkspace() {
       </form>
     </section>
     {report && <EvaluationResults report={report} />}
+    <GroupAnalysis csvText={text} columns={mapping} name={name} />
     <ThresholdAnalysis csvText={text} columns={mapping} name={name} />
   </div>;
 }
