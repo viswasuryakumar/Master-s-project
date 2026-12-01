@@ -7,7 +7,7 @@ saved-prediction reporting, model readiness, checkpoint jobs, classification
 inspection, paired-run comparisons, supplied-score analysis and training history.
 
 Saved-prediction reports do not load a model. Checkpoint evaluation jobs do.
-The live-monitoring simulation is a separate workflow.
+The live-monitoring is a separate workflow.
 
 ## Start the application
 

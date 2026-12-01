@@ -136,7 +136,7 @@ def test_hosted_chat_receives_comparison_and_evidence(client,monkeypatch):
     assert client.post(f"/api/results/{result['result_id']}/chat",json={'message':'Why do the detectors disagree?'}).status_code==200
     evidence=json.loads(captured[0]['input'][0]['content'].split(': ',1)[1])
     assert len(evidence['detector_comparison'])==4
-    assert all(p['origin']=='comparison_simulation' for p in evidence['detector_comparison'])
+    assert all(p['origin']=='comparison_view' for p in evidence['detector_comparison'])
     assert evidence['logs']==['L1: service recovered','L2: ERROR connection refused']
 
 @pytest.mark.parametrize('boundaries, lengths', [([], [3]), ([1], [1, 2]), ([1, 2], [1, 1, 1])])

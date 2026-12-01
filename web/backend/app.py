@@ -301,9 +301,9 @@ def import_collection(body:ImportInput):
             if claimed and blocks and claimed not in blocks:raise HTTPException(422,'Block ID does not match sequence content')
             if not claimed and len(blocks)==1:s['block_id']=next(iter(blocks))
     with db() as c:
-        identifier=uid();origin='mixed' if any(s.get('prediction') is not None for s in sequences) else 'profile_simulation'
+        identifier=uid();origin='mixed' if any(s.get('prediction') is not None for s in sequences) else 'profile_view'
         c.execute('INSERT INTO v2_collections VALUES(?,?,?,?,?,?,?,?)',(identifier,body.name,body.profile,'upload',now(),sum(len(s['logs']) for s in sequences),len(sequences),origin))
-        for i,s in enumerate(sequences):put_sequence(c,identifier,body.profile,s,i,'profile_simulation')
+        for i,s in enumerate(sequences):put_sequence(c,identifier,body.profile,s,i,'profile_view')
         bump(c)
     return {'id':identifier,'messages':sum(len(s['logs']) for s in sequences),'sequences':len(sequences),'partial_window':body.profile!='HDFS' and any(len(s['logs'])!=100 for s in sequences)}
 

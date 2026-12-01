@@ -46,7 +46,7 @@ def test_raw_grouping_and_progress(client,profile):
     exported=client.get(f'/api/runs/{run}/export?format=json').json()
     assert exported[0]['logs']==sequences[0]['logs']
     assert all(r['ground_truth'] is None for r in exported)
-    assert all(r['processing_origin']=='profile_simulation' for r in exported)
+    assert all(r['processing_origin']=='profile_view' for r in exported)
 
 def test_truth_is_not_prediction_and_imported_precedence(client):
     run,rows=upload(client,sequences=[{'sequence_id':'a','logs':['routine activity'],'ground_truth':'anomalous'},{'sequence_id':'b','logs':['connection refused'],'prediction':'normal','ground_truth':'anomalous','score':0.1},{'sequence_id':'c','logs':['connection refused'],'ground_truth':'normal'}])

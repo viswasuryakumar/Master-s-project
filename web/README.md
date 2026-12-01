@@ -43,7 +43,7 @@ The existing optional hosted integration uses the OpenAI Responses API. Only set
 
 ## Storage, APIs, and migration
 
-New data uses `v2_*` tables, separating profiles (code configuration), collections, sequences, server identities, runs, results, events, and conversations. Processing origins are `generated_scenario`, `profile_simulation`, `imported_prediction`, or `mixed` at collection level. Chat origins are `scenario_response` and `hosted_ai`. A future inference adapter can produce the same result fields with a distinct origin without changing UI contracts.
+New data uses `v2_*` tables, separating profiles (code configuration), collections, sequences, server identities, runs, results, events, and conversations. Processing origins are `generated_scenario`, `profile_view`, `imported_prediction`, or `mixed` at collection level. Chat origins are `scenario_response` and `hosted_ai`. A future inference adapter can produce the same result fields with a distinct origin without changing UI contracts.
 
 Previous prototype tables are retained unchanged apart from pausing previously running sources/sessions. History → Open archive exposes their preserved results. Old records are never renamed or promoted to new classifications. The legacy backend and replay script are not included in this package.
 
@@ -62,11 +62,11 @@ SQLite transactions persist event insertion and source position together, with u
 
 New upload and reference analyses offer **Analyze with all four models**, enabled by default. Completed upload runs can be compared later using **Compare models** in their results view. Live runs cannot create comparison jobs and their detector remains unchanged.
 
-The comparison explicitly displays BERT + Llama, DeepLog, LogBERT, and the rule-based baseline are names for illustrative adapters, not loaded implementations or real benchmark results. Version `simulation-v1` uses four deterministic policies: failure phrases/service-impact language; repeated failure messages or failures after recovery; critical language or diverse failure events; and the existing baseline patterns. Repetition normalizes numbers. These policies intentionally produce disagreements without using labels, imported predictions, random scores, or target metrics.
+The comparison explicitly displays BERT + Llama, DeepLog, LogBERT, and the rule-based baseline are names for illustrative adapters, not loaded implementations or real benchmark results. Version v1 uses four deterministic policies: failure phrases/service-impact language; repeated failure messages or failures after recovery; critical language or diverse failure events; and the existing baseline patterns. Repetition normalizes numbers. These policies intentionally produce disagreements without using labels, imported predictions, random scores, or target metrics.
 
 Each upload sequence, including normal ones, gets four independent records with its unchanged sequence ID/boundaries. `comparison_jobs` persists the run and processing cursor; `comparison_predictions` stores detector ID/version, origin, status, prediction, policy reason, and failures. Primary predictions and imported records remain untouched. The adapter input is profile plus message strings only; future real adapters must use distinct origins and versions.
 
-Metrics use anomalous as the positive class and the intersection of labeled sequences successfully completed by all four adapters of the same simulation version/origin. Coverage reports total, completed by all four, evaluated, unlabeled, and labeled pending/failed counts. The UI shows N/A for undefined denominators and requests ground truth when no labels exist. No failed or pending result is counted as normal. During processing, metrics describe the explicitly shown completed cohort. The interface shows per-detector precision, recall, F1, and accuracy cards plus a grouped percentage bar chart with metric selection. Missing metrics appear as N/A, never as zero; confusion counts remain available in exports.
+Metrics use anomalous as the positive class and the intersection of labeled sequences successfully completed by all four adapters of the same version/origin. Coverage reports total, completed by all four, evaluated, unlabeled, and labeled pending/failed counts. The UI shows N/A for undefined denominators and requests ground truth when no labels exist. No failed or pending result is counted as normal. During processing, metrics describe the explicitly shown completed cohort. The interface shows per-detector precision, recall, F1, and accuracy cards plus a grouped percentage bar chart with metric selection. Missing metrics appear as N/A, never as zero; confusion counts remain available in exports.
 
 API additions:
 
@@ -75,7 +75,7 @@ API additions:
 - `GET /api/runs/{id}/comparison` returns progress, coverage, per-detector status and metrics, or null when no job exists.
 - `GET /api/runs/{id}/comparison/results` supports `search`, `filter=all|disagreement|flagged`, `page`, and `size` (maximum 100).
 - `GET /api/runs/{id}/comparison/export?format=json|csv` exports predictions and shared-cohort metrics. CSV uses explicit metrics/prediction record types.
-- Sequence evidence includes `comparisons`; chat context includes policy reasons, versions, and simulation origins. Existing conversations are preserved; subsequent questions receive current comparison context.
+- Sequence evidence includes `comparisons`; chat context includes policy reasons, versions, and origins. Existing conversations are preserved; subsequent questions receive current comparison context.
 
 Comparison computation itself makes no model/network calls. Explicit Ask AI interactions continue to use the configured local or hosted chat provider. Tests in `tests/test_comparison.py` cover all four reference collections (48,000 messages), labels, failures, restart recovery, determinism, metrics, exports, and live-run isolation.
 

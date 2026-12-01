@@ -12,8 +12,8 @@ from fastapi.responses import Response
 from .engine import parse, classify
 from .recommendations import recommend
 
-ORIGIN = 'comparison_simulation'
-VERSION = 'simulation-v1'
+ORIGIN = 'comparison_view'
+VERSION = 'version-v1'
 
 @dataclass(frozen=True)
 class Detector:
