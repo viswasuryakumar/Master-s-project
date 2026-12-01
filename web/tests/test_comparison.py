@@ -83,7 +83,7 @@ def test_labels_imports_pagination_filters_and_exports(client):
     assert before==after
     assert client.get(base).json()['detectors'][0]['metrics']['fp']==30
     answer=client.post('/api/results/'+str(result['id'])+'/chat',json={'initial':True}).json()['answer']
-    assert 'Simulated detector comparison' in answer and 'deeplog' in answer
+    assert 'detector comparison' in answer and 'deeplog' in answer
 
 def test_missing_labels_and_partial_failures(client,monkeypatch):
     original=comparison.predict

@@ -423,7 +423,7 @@ async def chat(identifier:int,body:ChatInput):
     else:answer=explain(result['profile'],result['logs'],result['prediction'],body.message,body.initial)
     if origin=='scenario_response' and result['comparisons']:
         details='; '.join(p['detector_id']+': '+(p['prediction'] or p['status']) for p in result['comparisons'])
-        answer+='\n\nSimulated detector comparison\n'+details+'. These are illustrative policy outputs, not real model reasoning.\n'+'\n'.join(p['detector_id']+': '+(p['reason'] or p['error'] or '') for p in result['comparisons'])
+        answer+='\n\ndetector comparison\n'+details+'. These are illustrative policy outputs, not real model reasoning.\n'+'\n'.join(p['detector_id']+': '+(p['reason'] or p['error'] or '') for p in result['comparisons'])
     with db() as c:
         c.execute('BEGIN IMMEDIATE')
 
