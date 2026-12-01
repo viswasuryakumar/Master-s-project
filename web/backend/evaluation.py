@@ -112,3 +112,19 @@ def groups(body: GroupReportInput):
     if not result['overall']['coverage']['total']:
         raise HTTPException(422, 'The CSV contains no prediction records.')
     return {'name': body.name, **result}
+
+
+class TrainingComparisonInput(BaseModel):
+    left_json: str = Field(min_length=1, max_length=1000000)
+    right_json: str = Field(min_length=1, max_length=1000000)
+
+
+@router.post('/training-comparison')
+def training_comparison(body: TrainingComparisonInput):
+    import json
+    from evaluation.training_compare import compare_training
+
+    try:
+        return compare_training(json.loads(body.left_json), json.loads(body.right_json))
+    except (ValueError, TypeError, RecursionError):
+        raise HTTPException(422, 'Both files must contain valid recorded training metadata.') from None

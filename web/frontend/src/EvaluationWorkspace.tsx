@@ -1,3 +1,4 @@
+import TrainingComparison from './TrainingComparison';
 import GroupAnalysis from './GroupAnalysis';
 import TrainingHistory from './TrainingHistory';
 import ThresholdAnalysis from './ThresholdAnalysis';
@@ -124,6 +125,7 @@ export default function EvaluationWorkspace() {
     <EvaluationJobs />
     <RunComparison />
     <TrainingHistory />
+    <TrainingComparison />
     <section className="panel">
       <div className="panel-heading"><div><h2>Evaluate saved predictions</h2>
         <p>Upload exported predictions to calculate metrics. This view does not load or run models.</p></div></div>
